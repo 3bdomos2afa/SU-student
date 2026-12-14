@@ -68,7 +68,7 @@ public final class PortalFlowTest {
                 "x.@su.edu.eg","x y@su.edu.eg","<x>@su.edu.eg","user@su.edu.eg\nbad","a".repeat(65)+"@su.edu.eg"})
             reject(()->Records.email(invalid));
         Local c=new Local();
-        ReadPlan none=new ReadPlan(Files.readString(Path.of("android/app/src/main/assets/portal-reads.json")));
+        ReadPlan none=new ReadPlan(Files.readString(Path.of("config/portal-reads.json")));
         check(none.count(START)==0);
         ReadPlan plan=mapped();
         check(plan.count(START)==11 && plan.count(START+"x")==0);

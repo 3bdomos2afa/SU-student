@@ -11,6 +11,16 @@ def writePin = tasks.register('generateAdminPin', Exec) {
         generatedPin.get().file('unlock.bin').asFile.absolutePath
 }
 
+def portalAssets = layout.buildDirectory.dir('generated/portal/assets')
+def writePortal = tasks.register('generatePortalConfig', Exec) {
+    outputs.dir(portalAssets)
+    outputs.upToDateWhen { false }
+    outputs.doNotCacheIf('Per-environment university endpoints') { true }
+    workingDir rootProject.projectDir.parentFile
+    commandLine 'node', 'scripts/portal-config.mjs',
+        portalAssets.get().file('portal-reads.json').asFile.absolutePath
+}
+
 android {
     namespace 'eg.suplus.admin'
     compileSdk 35
@@ -18,14 +28,15 @@ android {
         applicationId 'eg.suplus.admin'
         minSdk 26
         targetSdk 35
-        versionCode 6
-        versionName '1.5.0'
+        versionCode 7
+        versionName '1.6.0'
     }
     sourceSets.main.assets.srcDir(generatedPin)
+    sourceSets.main.assets.srcDir(portalAssets)
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
         targetCompatibility JavaVersion.VERSION_11
     }
 }
 
-tasks.named('preBuild').configure { dependsOn writePin }
+tasks.named('preBuild').configure { dependsOn writePin, writePortal }

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+node tests/portal-config.test.mjs
 mkdir -p build/tests
 jar=build/tests/android-json.jar
 if [[ ! -f "$jar" ]]; then

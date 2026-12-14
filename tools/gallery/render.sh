@@ -15,6 +15,7 @@ test "$(adb -s "$device" shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 app=eg.suplus.admin.gallery
 export SU_ADMIN_PIN=$(printf '%04d' "$((RANDOM % 10000))")
 java scripts/GeneratePin.java "$out/assets/unlock.bin"
+node scripts/portal-config.mjs "$out/assets/portal-reads.json" --gallery
 "$tools/aapt2" compile --dir "$src/res" -o "$out/res.zip"
 "$tools/aapt2" link -o "$out/base.apk" --manifest tools/gallery/AndroidManifest.xml \
   -I "$android" -A "$src/assets" -A "$out/assets" "$out/res.zip"

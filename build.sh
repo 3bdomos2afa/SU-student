@@ -11,6 +11,7 @@ output=$(mktemp -d build/tmp.XXXXXXXX)
 trap 'rm -rf -- "$output"' EXIT
 mkdir -p "$output/classes" "$output/dex"
 java scripts/GeneratePin.java "$output/assets/unlock.bin"
+node scripts/portal-config.mjs "$output/assets/portal-reads.json"
 sed 's/<manifest /<manifest package="eg.suplus.admin" /' "$src/AndroidManifest.xml" > "$output/AndroidManifest.xml"
 "$tools/aapt2" compile --dir "$src/res" -o "$output/res.zip"
 "$tools/aapt2" link -o "$output/unsigned.apk" --manifest "$output/AndroidManifest.xml" \

@@ -1,7 +1,7 @@
 {
   "name": "su-plus-plus",
   "private": true,
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "SU++ Android administration client for EAS Build",
   "scripts": {
     "test": "node scripts/check-build.mjs && bash test.sh",

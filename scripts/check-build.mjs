@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {buildConfig} from './portal-config.mjs';
 import { accessSync, constants, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -21,6 +22,8 @@ function png(path,size=0) {
   assert(size?w===size && h===size:w>=320 && h>=w,path);
   assert.equal(bytes.subarray(-8,-4).toString(),'IEND',path);
 }
+const portal=buildConfig(process.env.SU_ADMIN_CONNECTION);
+if (!portal.signIn) console.warn('No bundled admin service. Direct lookup needs approved connection settings.');
 if (process.argv.includes('--eas')) {
   assert(/^[0-9]{4}$/.test(process.env.SU_ADMIN_PIN??''),'Set SU_ADMIN_PIN as a four-digit Secret in the selected EAS environment.');
 }
@@ -73,7 +76,7 @@ for (const profile of ['preview','production']) {
 }
 accessSync('android/gradlew',constants.X_OK);
 for (const f of ['android/gradle/wrapper/gradle-wrapper.jar','scripts/GeneratePin.java',
-  src+'assets/Alexandria.ttf',src+'assets/portal-reads.json',src+'res/drawable/icon.xml',
+  src+'assets/Alexandria.ttf','config/portal-reads.json',src+'res/drawable/icon.xml',
   src+'res/mipmap-anydpi-v26/ic_launcher.xml',src+'res/mipmap-anydpi-v33/ic_launcher.xml']) accessSync(f);
 for (const f of images) png(f,1024);
 assert.equal(catalog.groups.length,25);

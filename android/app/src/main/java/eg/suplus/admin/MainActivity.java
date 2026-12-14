@@ -200,7 +200,7 @@ public final class MainActivity extends Ui {
         LinearLayout intro=layout(true), copy=layout(false);
         add(copy,txt("البحث عن طالب",22,WHITE,true),0);
         String searchHint=signedIn?"اكتب البريد الجامعي لعرض ملف الطالب الأكاديمي.":
-            configured?"سجّل الدخول في صفحة الجامعة مرة واحدة لكل جلسة.":"اضبط اتصال الجامعة أول مرة لتفعيل البحث المباشر.";
+            configured?"سجّل الدخول في صفحة الجامعة مرة واحدة لكل جلسة.":"البحث المباشر في انتظار تفعيل خدمة الإدارة.";
         add(copy,txt(searchHint,13,WHITE,false),7);
         flex(intro,copy,0);
         intro.addView(badge(),dp(98),dp(94));
@@ -218,8 +218,11 @@ public final class MainActivity extends Ui {
             return false;
         });
         add(hero,search,16);
-        String action=signedIn?"فتح ملف الطالب":configured?"تسجيل الدخول والبحث":"إعداد الربط والبحث";
-        LinearLayout go=button(action,"arrow-left",LIME,INK,()->lookup(search.getText().toString()));
+        String action=signedIn?"فتح ملف الطالب":configured?"تسجيل الدخول والبحث":"حالة البحث المباشر";
+        LinearLayout go=button(action,"arrow-left",LIME,INK,()->{
+            if (signedIn || configured) lookup(search.getText().toString());
+            else unavailable();
+        });
         go.setMinimumHeight(dp(52));
         add(hero,go,12);
         add(page,hero,18);
@@ -260,11 +263,7 @@ public final class MainActivity extends Ui {
             tap(line,()->lookup(address));
             add(page,line,9);
         }
-        if (signedIn) {
-            scheduleExpiry(session);
-        } else if (configured && plan.signIn==null) {
-            add(page,button("تعديل إعدادات الربط","settings",WHITE,PURPLE,()->settings("")),15);
-        }
+        if (signedIn) scheduleExpiry(session);
     }
 
     private LinearLayout person(String name,String email,int color) {
@@ -348,7 +347,7 @@ public final class MainActivity extends Ui {
         LinearLayout body=layout(false);
         AlertDialog d=dialog("حساب الإدارة",body);
         add(body,txt("متصل بخدمة الإدارة",16,ACCENTS[1],true),2);
-        add(body,txt(BrowserLogin.https(session.lookup).getHost(),14,INK,true),6);
+        add(body,txt("صلاحية القراءة بتتراجع عند كل بحث.",13,MUTED,false),6);
         String time=android.text.format.DateFormat.format("dd/MM/yyyy  HH:mm",new Date(session.expiresAt)).toString();
         add(body,txt("تنتهي الجلسة في "+time,13,MUTED,false),9);
         add(body,txt("تسجيل الخروج ينهي الجلسة داخل التطبيق. تقدر تخرج من موقع الجامعة من المتصفح.",13,MUTED,false),9);
@@ -365,71 +364,42 @@ public final class MainActivity extends Ui {
 
     private void signIn(String address) {
         if (loading || !unlocked) return;
-        if (!loginSettings.has("authorizationEndpoint")) { settings(address); return; }
+        if (!loginSettings.has("authorizationEndpoint")) { unavailable(); return; }
         try {
             openBrowser(BrowserLogin.fromProfile(loginSettings,address,SystemClock.elapsedRealtime()));
         } catch (IllegalArgumentException invalid) { error(invalid.getMessage()); }
     }
 
-    private boolean openBrowser(BrowserLogin request) {
+    private void openBrowser(BrowserLogin request) {
         try {
             Intent browser=new Intent(Intent.ACTION_VIEW,Uri.parse(request.authorize()));
             browser.addCategory(Intent.CATEGORY_BROWSABLE);
             pending=request;
             redirect=null;
             startActivity(browser);
-            return true;
         } catch (Exception e) {
             pending=null;
             error("تعذّر فتح المتصفح على الجهاز.");
-            return false;
         }
     }
 
-    private void settings(String address) {
-        pending=null;
+    private void unavailable() {
         LinearLayout body=layout(false);
-        AlertDialog d=dialog("إعدادات الربط",body);
-        add(body,txt("إعداد خدمة الإدارة",16,INK,true),2);
-        add(body,txt("استخدم الروابط الرسمية للجامعة فقط. بعد الإعداد، اكتب كلمة مرور الإدارة في صفحة الجامعة بالمتصفح.",13,MUTED,false),6);
-        String configured=loginSettings.optString("url",plan.lookupUrl);
-        EditText url=input("رابط البحث الآمن HTTPS",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI,configured);
-        url.setTextDirection(View.TEXT_DIRECTION_LTR);
-        add(body,txt("رابط البحث الرسمي للقراءة فقط",12,MUTED,true),14);
-        add(body,url,5);
-        EditText authorization=configField(body,"رابط التفويض","authorizationEndpoint");
-        EditText exchange=configField(body,"رابط إصدار الرمز","tokenEndpoint");
-        EditText client=configField(body,"معرّف تطبيق أندرويد","androidClientId");
-        EditText scope=configField(body,"صلاحية القراءة إن طلبتها الجامعة","scope");
-        if (plan.count(configured)==0)
-            add(body,txt("يعرض التطبيق بيانات رد البحث. طلبات الأقسام المنفصلة غير مفعّلة لهذا العنوان.",12,MUTED,false),10);
-        add(body,button("دخول الإدارة بالمتصفح","arrow-left",PURPLE,WHITE,()->{
-            try {
-                BrowserLogin request=new BrowserLogin(value(url),value(authorization),value(exchange),
-                    value(client),value(scope),address,SystemClock.elapsedRealtime());
-                if (openBrowser(request)) d.dismiss();
-            } catch (IllegalArgumentException e) { error(e.getMessage()); }
-        }),12);
-        if (loginSettings.length()>0) add(body,button("مسح إعدادات الربط",null,WHITE,RED,()->
-            confirm("هتحتاج تضبط خدمة الإدارة مرة تانية. الأسماء المحفوظة هتفضل على الجهاز.",()->{
-                try {
-                    vault.write("connection","");
-                    loginSettings=new JSONObject();
-                    d.dismiss();
-                    home();
-                } catch (Exception e) { error("تعذّر مسح إعدادات الربط."); }
-            })),8);
+        AlertDialog dialog=dialog("دخول الإدارة",body);
+        LinearLayout info=tile(TONES[0],22,18);
+        info.setGravity(Gravity.CENTER_HORIZONTAL);
+        info.addView(symbol("shield-check",0,56));
+        add(info,centered("خدمة الإدارة غير مفعّلة",17,INK),8);
+        TextView note=txt("النسخة دي لسه مش مرتبطة بخدمة الجامعة. تقدر تتصفّح دليل الخدمات وتحفظ أسماء الطلاب لحد ما الربط يتفعّل.",13,MUTED,false);
+        note.setGravity(Gravity.CENTER);
+        add(info,note,10);
+        add(body,info,0);
+        add(body,button("دليل الخدمات","layout-grid",PURPLE,WHITE,()->{
+            dialog.dismiss();
+            query=search.getText().toString();
+            overview();
+        }),16);
     }
-
-    private EditText configField(LinearLayout box,String label,String key) {
-        add(box,txt(label,12,MUTED,true),8);
-        EditText edit=input(key,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI,loginSettings.optString(key));
-        edit.setTextDirection(View.TEXT_DIRECTION_LTR);
-        add(box,edit,2);
-        return edit;
-    }
-
-    private String value(EditText edit) { return edit.getText().toString().trim(); }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -668,7 +638,7 @@ public final class MainActivity extends Ui {
         String url=loginSettings.optString("url",plan.lookupUrl);
         boolean configured=loginSettings.has("authorizationEndpoint");
         add(body,txt(configured?"تم إعداد خدمة الإدارة":"إعداد الخدمة غير مكتمل",17,INK,true),0);
-        add(body,txt(configured?BrowserLogin.https(url).getHost():"أضف روابط الجامعة ومعرّف التطبيق من «دخول الإدارة».",13,MUTED,false),7);
+        add(body,txt(configured?"تسجيل الدخول من صفحة الجامعة الرسمية.":"البحث متوقف لحين توفير نسخة مرتبطة بخدمة الجامعة.",13,MUTED,false),7);
         add(body,txt(api.active()==null?"لم تسجّل الدخول":"جلسة الإدارة نشطة",14,PURPLE,true),18);
         int count=plan.count(url);
         add(body,txt("طلبات الأقسام المفعّلة",15,INK,true),18);
