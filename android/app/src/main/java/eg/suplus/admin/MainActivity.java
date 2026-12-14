@@ -31,7 +31,7 @@ public final class MainActivity extends Ui {
     private BrowserLogin pending;
     private JSONObject loginSettings=new JSONObject();
     private JSONObject contacts=new JSONObject(), selected;
-    private String endpoint="", query="", tab="", previous="";
+    private String query="", tab="", previous="";
     private EditText search;
     private int task;
     private boolean loading;
@@ -49,7 +49,7 @@ public final class MainActivity extends Ui {
         api=new AdminApi(vault);
         if (Intent.ACTION_VIEW.equals(getIntent().getAction())) {
             setIntent(new Intent());
-            message("ابدأ تسجيل الدخول مرة تانية من ربط الإدارة.");
+            message("ابدأ من «دخول الإدارة» مرة تانية.");
         }
         try {
             records=new Records(AdminApi.readLimited(getAssets().open("catalog.json")));
@@ -78,7 +78,7 @@ public final class MainActivity extends Ui {
         selected=null;
         contacts=new JSONObject();
         loginSettings=new JSONObject();
-        endpoint=query=tab=previous="";
+        query=tab=previous="";
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(getWindow().getDecorView().getWindowToken(),0);
         pinPad=new PinPad(this,worker,()->{
             pinPad=null;
@@ -115,18 +115,13 @@ public final class MainActivity extends Ui {
         add(page,centered("SU++",30,PURPLE),48);
         worker.execute(()->{
             try {
-                String url=vault.read("connection"), stored=vault.read("contacts");
-                JSONObject profile=url.isEmpty()?new JSONObject():new JSONObject(url);
-                boolean active=!profile.optString("token").isEmpty();
-                profile.remove("token");
-                profile.remove("ref");
-                String server=profile.optString("url");
+                JSONObject profile=api.settings();
+                String stored=vault.read("contacts");
                 JSONObject state=new JSONObject(stored.isEmpty()?"{}":stored);
                 runOnUiThread(()->{
                     if (!alive() || current!=generation) return;
                     contacts=state;
-                    loginSettings=profile;
-                    endpoint=active?server:"";
+                    loginSettings=plan.signIn==null?profile:plan.signIn;
                     home();
                     if (redirect!=null) {
                         String callback=redirect;
@@ -148,7 +143,7 @@ public final class MainActivity extends Ui {
         progress=new AlertDialog.Builder(this).setMessage(title).setCancelable(cancelable).create();
         if (cancelable) {
             progress.setButton(AlertDialog.BUTTON_NEGATIVE,"إلغاء",(d,w)->progress.cancel());
-            progress.setOnCancelListener(d->{ ++task; api.cancel(); loading=false; });
+            progress.setOnCancelListener(d->{ ++task; api.cancel(); loading=false; checkExpiry(); });
         }
         progress.show();
     }
@@ -186,8 +181,12 @@ public final class MainActivity extends Ui {
         secure(true);
         LinearLayout top=layout(true);
         flex(top,brand(),0);
-        String source=endpoint.isEmpty()?"ربط الإدارة":"إعدادات الربط";
-        top.addView(button(source,"settings",WHITE,INK,this::settings));
+        PortalFlow.Session session=api.active();
+        boolean signedIn=session!=null;
+        boolean configured=loginSettings.has("authorizationEndpoint");
+        top.addView(button(signedIn?"حساب الإدارة":"دخول الإدارة","shield-check",WHITE,INK,()->{
+            if (api.active()!=null) account(); else signIn("");
+        }));
         top.addView(new Space(this),dp(7),1);
         top.addView(iconButton("shield-check","قفل التطبيق",this::lock));
         add(page,top,0);
@@ -200,7 +199,9 @@ public final class MainActivity extends Ui {
         pad(hero,18,18);
         LinearLayout intro=layout(true), copy=layout(false);
         add(copy,txt("البحث عن طالب",22,WHITE,true),0);
-        add(copy,txt("اكتب البريد الجامعي لعرض ملف الطالب الأكاديمي.",13,WHITE,false),7);
+        String searchHint=signedIn?"اكتب البريد الجامعي لعرض ملف الطالب الأكاديمي.":
+            configured?"سجّل الدخول في صفحة الجامعة مرة واحدة لكل جلسة.":"اضبط اتصال الجامعة أول مرة لتفعيل البحث المباشر.";
+        add(copy,txt(searchHint,13,WHITE,false),7);
         flex(intro,copy,0);
         intro.addView(badge(),dp(98),dp(94));
         add(hero,intro,0);
@@ -216,7 +217,8 @@ public final class MainActivity extends Ui {
             return false;
         });
         add(hero,search,16);
-        LinearLayout go=button("فتح ملف الطالب","arrow-left",LIME,INK,()->lookup(search.getText().toString()));
+        String action=signedIn?"فتح ملف الطالب":configured?"تسجيل الدخول والبحث":"إعداد الربط والبحث";
+        LinearLayout go=button(action,"arrow-left",LIME,INK,()->lookup(search.getText().toString()));
         go.setMinimumHeight(dp(52));
         add(hero,go,12);
         add(page,hero,18);
@@ -244,19 +246,10 @@ public final class MainActivity extends Ui {
             tap(line,()->lookup(address));
             add(page,line,9);
         }
-        if (endpoint.isEmpty()) {
-            LinearLayout link=pad(layout(true),14,14);
-            link.setBackground(bg(WHITE,21));
-            ImageView lock=pad(icon("shield-check",ACCENTS[1],44),10,10);
-            lock.setBackground(bg(TONES[1],16));
-            link.addView(lock);
-            LinearLayout info=layout(false);
-            add(info,txt("إعداد البحث المباشر",14,INK,true),0);
-            add(info,txt("اربط حساب الإدارة لعرض السجلات.",12,MUTED,false),4);
-            flex(link,info,11);
-            link.addView(icon("chevron-left",MUTED,20));
-            tap(link,this::settings);
-            add(page,link,15);
+        if (signedIn) {
+            scheduleExpiry(session);
+        } else if (configured && plan.signIn==null) {
+            add(page,button("تعديل إعدادات الربط","settings",WHITE,PURPLE,()->settings("")),15);
         }
     }
 
@@ -329,59 +322,83 @@ public final class MainActivity extends Ui {
             })),8);
     }
 
-    private void settings() { settings(false); }
+    private void account() {
+        PortalFlow.Session session=api.active();
+        if (session==null) { requireLogin(false); return; }
+        LinearLayout body=layout(false);
+        AlertDialog d=dialog("حساب الإدارة",body);
+        add(body,txt("متصل بخدمة الإدارة",16,ACCENTS[1],true),2);
+        add(body,txt(BrowserLogin.https(session.lookup).getHost(),14,INK,true),6);
+        String time=android.text.format.DateFormat.format("dd/MM/yyyy  HH:mm",new Date(session.expiresAt)).toString();
+        add(body,txt("تنتهي الجلسة في "+time,13,MUTED,false),9);
+        add(body,txt("تسجيل الخروج ينهي الجلسة داخل التطبيق. تقدر تخرج من موقع الجامعة من المتصفح.",13,MUTED,false),9);
+        add(body,button("تسجيل الخروج","log-out",TONES[4],RED,()->{
+            d.dismiss();
+            api.signOut();
+            pending=null;
+            redirect=null;
+            query="";
+            home();
+            message("تم تسجيل الخروج من التطبيق.");
+        }),15);
+    }
 
-    private void settings(boolean resumeLookup) {
+    private void signIn(String address) {
+        if (loading || !unlocked) return;
+        if (!loginSettings.has("authorizationEndpoint")) { settings(address); return; }
+        try {
+            openBrowser(BrowserLogin.fromProfile(loginSettings,address,SystemClock.elapsedRealtime()));
+        } catch (IllegalArgumentException invalid) { error(invalid.getMessage()); }
+    }
+
+    private boolean openBrowser(BrowserLogin request) {
+        try {
+            Intent browser=new Intent(Intent.ACTION_VIEW,Uri.parse(request.authorize()));
+            browser.addCategory(Intent.CATEGORY_BROWSABLE);
+            pending=request;
+            redirect=null;
+            startActivity(browser);
+            return true;
+        } catch (Exception e) {
+            pending=null;
+            error("تعذّر فتح المتصفح على الجهاز.");
+            return false;
+        }
+    }
+
+    private void settings(String address) {
         pending=null;
         LinearLayout body=layout(false);
-        AlertDialog d=dialog("ربط الإدارة",body);
-        add(body,txt("اعتماد الإدارة",16,INK,true),2);
-        add(body,txt("اربط حساب الإدارة مرة واحدة. يُستخدم البريد للبحث فقط بعد التحقق من صلاحياتك.",13,MUTED,false),6);
-        String configured=endpoint.isEmpty()?loginSettings.optString("url",plan.lookupUrl):endpoint;
+        AlertDialog d=dialog("إعدادات الربط",body);
+        add(body,txt("إعداد خدمة الإدارة",16,INK,true),2);
+        add(body,txt("استخدم الروابط الرسمية للجامعة فقط. بعد الإعداد، اكتب كلمة مرور الإدارة في صفحة الجامعة بالمتصفح.",13,MUTED,false),6);
+        String configured=loginSettings.optString("url",plan.lookupUrl);
         EditText url=input("رابط البحث الآمن HTTPS",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI,configured);
+        url.setTextDirection(View.TEXT_DIRECTION_LTR);
         add(body,txt("رابط البحث الرسمي للقراءة فقط",12,MUTED,true),14);
         add(body,url,5);
-        add(body,button("عندي رمز وصول من الإدارة","shield-check",TONES[0],PURPLE,()->{
-            d.dismiss();
-            tokenSettings(resumeLookup,value(url));
-        }),10);
-        int configuredReads=plan.count(configured);
-        add(body,txt(configuredReads==0?"هيظهر محتوى رد البحث فقط. طلبات الأقسام المنفصلة غير مفعّلة.":"عدد طلبات الأقسام الموثّقة للعنوان المحفوظ "+configuredReads,12,MUTED,false),8);
-        add(body,txt("أو سجّل الدخول من المتصفح",14,INK,true),16);
-        LinearLayout options=layout(false);
-        add(body,options,2);
-        EditText authorization=configField(options,"رابط التفويض","authorizationEndpoint");
-        EditText exchange=configField(options,"رابط إصدار الرمز","tokenEndpoint");
-        EditText client=configField(options,"معرّف تطبيق أندرويد","androidClientId");
-        EditText scope=configField(options,"الصلاحيات المطلوبة إن وجدت","scope");
-        if (loginSettings.has("authorizationEndpoint")) {
-            options.setVisibility(View.GONE);
-            add(body,button("تعديل إعدادات الدخول","settings",WHITE,PURPLE,()->
-                options.setVisibility(options.getVisibility()==View.GONE?View.VISIBLE:View.GONE)),6);
-        }
-        add(body,button("متابعة في المتصفح","arrow-left",PURPLE,WHITE,()->{
+        EditText authorization=configField(body,"رابط التفويض","authorizationEndpoint");
+        EditText exchange=configField(body,"رابط إصدار الرمز","tokenEndpoint");
+        EditText client=configField(body,"معرّف تطبيق أندرويد","androidClientId");
+        EditText scope=configField(body,"صلاحية القراءة إن طلبتها الجامعة","scope");
+        if (plan.count(configured)==0)
+            add(body,txt("يعرض التطبيق بيانات رد البحث. طلبات الأقسام المنفصلة غير مفعّلة لهذا العنوان.",12,MUTED,false),10);
+        add(body,button("دخول الإدارة بالمتصفح","arrow-left",PURPLE,WHITE,()->{
             try {
                 BrowserLogin request=new BrowserLogin(value(url),value(authorization),value(exchange),
-                    value(client),value(scope),resumeLookup?query:"",SystemClock.elapsedRealtime());
-                Intent browser=new Intent(Intent.ACTION_VIEW,Uri.parse(request.authorize()));
-                browser.addCategory(Intent.CATEGORY_BROWSABLE);
-                pending=request;
-                startActivity(browser);
-                d.dismiss();
-            } catch (IllegalArgumentException e) {
-                pending=null;
-                options.setVisibility(View.VISIBLE);
-                error(e.getMessage());
-            } catch (Exception e) {
-                pending=null;
-                error("تعذّر فتح المتصفح على الجهاز.");
-            }
+                    value(client),value(scope),address,SystemClock.elapsedRealtime());
+                if (openBrowser(request)) d.dismiss();
+            } catch (IllegalArgumentException e) { error(e.getMessage()); }
         }),12);
-        if (!endpoint.isEmpty()) add(body,button("فصل الاتصال ومسح رمز الوصول",null,WHITE,RED,()->{
-            if (!api.configure("","")) {error("تعذّر فصل السيرفر."); return;}
-            loginSettings=new JSONObject();
-            endpoint=""; query=""; d.dismiss(); home();
-        }),8);
+        if (loginSettings.length()>0) add(body,button("مسح إعدادات الربط",null,WHITE,RED,()->
+            confirm("هتحتاج تضبط خدمة الإدارة مرة تانية. الأسماء المحفوظة هتفضل على الجهاز.",()->{
+                try {
+                    vault.write("connection","");
+                    loginSettings=new JSONObject();
+                    d.dismiss();
+                    home();
+                } catch (Exception e) { error("تعذّر مسح إعدادات الربط."); }
+            })),8);
     }
 
     private EditText configField(LinearLayout box,String label,String key) {
@@ -393,28 +410,6 @@ public final class MainActivity extends Ui {
     }
 
     private String value(EditText edit) { return edit.getText().toString().trim(); }
-
-    private void tokenSettings(boolean resumeLookup,String initial) {
-        LinearLayout body=layout(false);
-        AlertDialog d=dialog("ربط برمز الإدارة",body);
-        EditText url=input("رابط البحث الآمن HTTPS",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI,initial);
-        EditText token=input("رمز وصول الأدمن",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD,"");
-        add(body,txt("أدخل رمزًا مخصصًا لواجهة البحث من الإدارة. لا تدخل كلمة مرورك هنا.",13,MUTED,false),4);
-        add(body,url,10);
-        add(body,token,8);
-        add(body,button("حفظ الاتصال",null,PURPLE,WHITE,()->{
-            String address=url.getText().toString().trim();
-            if (address.isEmpty() || !api.configure(address,token.getText().toString().trim())) {
-                error("أدخل رابط HTTPS صالح ورمز وصول من ١٢ حرف على الأقل."); return;
-            }
-            loginSettings=new JSONObject();
-            endpoint=address;
-            d.dismiss();
-            home();
-            if (resumeLookup) lookup(query);
-            else message("تم حفظ الإعدادات. هيتم التحقق عند أول بحث.");
-        }),10);
-    }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -441,20 +436,20 @@ public final class MainActivity extends Ui {
         if (form==null) return;
         pending=null;
         if (form.isEmpty()) { message("لم يكتمل تسجيل الدخول."); return; }
+        int ticket=api.ticket();
         begin("جارٍ التحقق من الدخول…",false);
         worker.execute(()->{
             try {
                 JSONObject profile=request.profile();
-                api.exchange(request,form);
+                api.exchange(request,form,ticket);
                 runOnUiThread(()->{
                     if (!alive() || current!=generation) return;
                     end();
                     loginSettings=profile;
-                    endpoint=request.searchUrl;
                     query=request.resumeAddress;
                     home();
                     if (!query.isEmpty()) lookup(query);
-                    else message("تم تسجيل الدخول. صلاحية كل سجل بيتحقق منها السيرفر عند البحث.");
+                    else message("تم تسجيل الدخول. تقدر تبحث بالبريد الجامعي.");
                 });
             } catch (Exception | StackOverflowError e) {
                 runOnUiThread(()->{
@@ -474,10 +469,12 @@ public final class MainActivity extends Ui {
         catch (IllegalArgumentException ex) {error(ex.getMessage()); return;}
         query=address;
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(page.getWindowToken(),0);
-        if (endpoint.isEmpty()) {
-            settings(true);
+        if (api.active()==null) {
+            if (selected!=null) requireLogin(true);
+            else signIn(address);
             return;
         }
+        timer.removeCallbacks(expiryCheck);
         int id=++task;
         int ticket=api.ticket();
         begin("جارٍ فتح الملف…",true);
@@ -494,42 +491,43 @@ public final class MainActivity extends Ui {
             } catch (Exception | StackOverflowError ex) {
                 runOnUiThread(()->{
                     if (!alive() || id!=task) return;
-                    end(); home();
-                    if (ex instanceof PortalFlow.Expired) {
-                        requireLogin();
+                    end();
+                    if (ex instanceof PortalFlow.Expired || api.active()==null) {
+                        requireLogin(true);
                         return;
                     }
+                    home();
                     error(ex instanceof IllegalArgumentException ? ex.getMessage() : "تعذّر استرجاع بيانات الطالب. راجع مصدر البيانات.");
                 });
             }
         });
     }
 
-    private void requireLogin() {
+    private void requireLogin(boolean resumeLookup) {
         if (sheet!=null) sheet.dismiss();
         if (notice!=null) notice.dismiss();
-        if (!endpoint.isEmpty()) {
-            try { loginSettings.put("url",endpoint); } catch (org.json.JSONException ignored) { }
-        }
-        endpoint="";
+        ++task;
+        api.signOut();
+        end();
+        String address=resumeLookup?query:"";
         home();
-        notice=new AlertDialog.Builder(this).setMessage(PortalFlow.EXPIRED)
-            .setPositiveButton("إعادة الدخول",(d,w)->settings(true))
+        notice=new AlertDialog.Builder(this).setTitle("انتهت جلسة الإدارة").setMessage(PortalFlow.EXPIRED)
+            .setPositiveButton("إعادة الدخول",(d,w)->signIn(address))
             .setNegativeButton("إلغاء",null).show();
+    }
+
+    private void scheduleExpiry(PortalFlow.Session session) {
+        long delay=session.expiresAt-System.currentTimeMillis();
+        timer.postDelayed(expiryCheck,Math.max(1,Math.min(delay,60000)));
     }
 
     private void checkExpiry() {
         timer.removeCallbacks(expiryCheck);
-        if (!alive() || selected==null) return;
-        long deadline=selected.optJSONObject("session").optLong("expiresAt",Long.MAX_VALUE);
-        if (deadline==Long.MAX_VALUE) return;
-        long left=deadline-System.currentTimeMillis();
-        if (left<=0) {
-            ++task;
-            api.cancel();
-            end();
-            requireLogin();
-        } else timer.postDelayed(expiryCheck,Math.min(left,60000));
+        if (!alive()) return;
+        PortalFlow.Session session=api.active();
+        if (session!=null) { scheduleExpiry(session); return; }
+        if (selected==null && search!=null) query=search.getText().toString();
+        requireLogin(selected!=null);
     }
 
     private void nav() {
@@ -828,7 +826,9 @@ public final class MainActivity extends Ui {
         timer.removeCallbacks(expiryCheck);
         if (pinPad!=null) pinPad.dispose();
         task++;
-        api.cancel();
+        api.signOut();
+        pending=null;
+        redirect=null;
         worker.shutdownNow();
         if (progress!=null) progress.dismiss();
         super.onDestroy();

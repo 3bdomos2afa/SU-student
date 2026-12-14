@@ -22,7 +22,7 @@ final class PortalFlow {
         Expired() { super(EXPIRED); }
     }
     interface Client {
-        Reply send(String section,String email,String student,String course) throws IOException;
+        Reply send(String section,String email,String student,String course) throws IOException, Expired;
         boolean cancelled();
     }
     interface Progress { void step(String section); }

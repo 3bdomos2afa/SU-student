@@ -45,8 +45,8 @@ final class PinPad {
         ImageView shield=ui.pad(ui.icon("shield-check",LIME,54),9,9);
         shield.setBackground(ui.bg(0x28ffffff,18));
         hero.addView(shield);
-        ui.add(hero,ui.centered("دخول الإدارة",22,WHITE),11);
-        TextView prompt=ui.txt("أدخل رمز الدخول المكوّن من ٤ أرقام",13,WHITE,false);
+        ui.add(hero,ui.centered("فتح التطبيق",22,WHITE),11);
+        TextView prompt=ui.txt("أدخل رمز الفتح المكوّن من ٤ أرقام",13,WHITE,false);
         prompt.setGravity(Gravity.CENTER);
         ui.add(hero,prompt,5);
         LinearLayout row=ui.layout(true);
@@ -143,7 +143,7 @@ final class PinPad {
                         refresh();
                         if (!remaining()) {
                             status.setTextColor(RED);
-                            status.setText("رمز الدخول غير صحيح. حاول مرة تانية.");
+                            status.setText("رمز الفتح غير صحيح. حاول مرة تانية.");
                         }
                     }
                 });

@@ -6,21 +6,22 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
 import java.io.IOException;
-import java.util.UUID;
+import android.os.SystemClock;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.CancellationException;
 import java.nio.charset.StandardCharsets;
 import javax.net.ssl.HttpsURLConnection;
 
 final class AdminApi {
-    final Vault vault;
+    private final Vault vault;
+    private final AdminSession session=new AdminSession();
     private volatile HttpsURLConnection activeRequest;
     private final AtomicInteger epoch=new AtomicInteger();
 
     AdminApi(Vault vault) { this.vault = vault; }
 
     void cancel() {
-        epoch.incrementAndGet();
+        synchronized (session) { epoch.incrementAndGet(); }
         HttpsURLConnection conn = activeRequest;
         if (conn != null) conn.disconnect();
     }
@@ -61,17 +62,45 @@ final class AdminApi {
         return connection;
     }
 
-    void exchange(BrowserLogin session,String form) throws Exception {
-        HttpsURLConnection connection=post(session.tokenUrl,"application/x-www-form-urlencoded");
+    JSONObject settings() throws Exception {
+        String saved=vault.read("connection");
+        if (saved.isEmpty()) return new JSONObject();
+        JSONObject profile=BrowserLogin.publicSettings(new JSONObject(saved));
+        String clean=profile.length()==0?"":profile.toString();
+        if (!saved.equals(clean)) vault.write("connection",clean);
+        return profile;
+    }
+
+    PortalFlow.Session active() {
+        return session.active(System.currentTimeMillis(),SystemClock.elapsedRealtime());
+    }
+
+    void signOut() {
+        cancel();
+        session.clear();
+    }
+
+    void exchange(BrowserLogin login,String form,int ticket) throws Exception {
+        if (epoch.get()!=ticket) throw new CancellationException();
+        HttpsURLConnection connection=post(login.tokenUrl,"application/x-www-form-urlencoded");
         try {
+            if (epoch.get()!=ticket) throw new CancellationException();
             try (OutputStream out=connection.getOutputStream()) {
                 out.write(form.getBytes(StandardCharsets.UTF_8));
             }
             if (connection.getResponseCode()!=200)
                 throw new IllegalArgumentException("تعذّر إتمام تسجيل الدخول. راجع إعدادات تطبيق الإدارة.");
             JSONObject reply=new JSONObject(readLimited(connection.getInputStream(),65536));
-            JSONObject auth=session.connection(reply,System.currentTimeMillis());
-            vault.write("connection",auth.put("ref",UUID.randomUUID().toString()).toString());
+            synchronized (session) {
+                if (epoch.get()!=ticket) throw new CancellationException();
+                session.start(login,reply,System.currentTimeMillis(),SystemClock.elapsedRealtime());
+            }
+            try {
+                vault.write("connection",login.profile().toString());
+            } catch (Exception failure) {
+                session.clear();
+                throw failure;
+            }
         } finally {
             connection.disconnect();
             activeRequest=null;
@@ -82,27 +111,22 @@ final class AdminApi {
 
     JSONObject fetch(Records records,ReadPlan plan,String email,int ticket,PortalFlow.Progress progress) throws Exception {
         if (epoch.get()!=ticket) throw new CancellationException();
-        String stored=vault.read("connection");
-        if (stored.isEmpty()) throw new PortalFlow.Expired();
-        JSONObject auth=new JSONObject(stored);
-        String token=auth.optString("token");
-        if (token.isEmpty()) throw new PortalFlow.Expired();
-        if (!auth.has("ref")) vault.write("connection",auth.put("ref",UUID.randomUUID().toString()).toString());
-        PortalFlow.Session session=new PortalFlow.Session(auth.getString("url"),auth.getString("ref"),
-            auth.optLong("expiresAt",Long.MAX_VALUE));
+        PortalFlow.Session current=active();
+        if (current==null) throw new PortalFlow.Expired();
         PortalFlow.Client client=new PortalFlow.Client() {
             public boolean cancelled() { return epoch.get()!=ticket; }
 
-            public PortalFlow.Reply send(String key,String address,String student,String course) throws IOException {
+            public PortalFlow.Reply send(String key,String address,String student,String course) throws IOException, PortalFlow.Expired {
                 boolean lookup=key.equals("lookup");
                 URI uri;
                 try {
-                    uri=lookup?BrowserLogin.https(session.lookup):plan.target(session.lookup,key,student,course);
+                    uri=lookup?BrowserLogin.https(current.lookup):plan.target(current.lookup,key,student,course);
                 } catch (Exception invalid) { throw new IOException("Read route unavailable"); }
                 HttpsURLConnection connection=open(uri,lookup?"POST":"GET","application/json");
                 try {
                     if (cancelled()) throw new CancellationException();
-                    connection.setRequestProperty("Authorization","Bearer "+token);
+                    connection.setRequestProperty("Authorization",session.authorization(current,
+                        System.currentTimeMillis(),SystemClock.elapsedRealtime()));
                     if (lookup) {
                         byte[] request;
                         try {
@@ -111,6 +135,7 @@ final class AdminApi {
                         try (OutputStream out=connection.getOutputStream()) { out.write(request); }
                     }
                     int code=connection.getResponseCode();
+                    if (code==401) session.clear();
                     InputStream input=code>=400?connection.getErrorStream():connection.getInputStream();
                     String raw="";
                     if (input!=null) {
@@ -127,31 +152,10 @@ final class AdminApi {
             }
         };
         try {
-            return new PortalFlow(records,plan,session,client,progress).run(email);
+            return new PortalFlow(records,plan,current,client,progress).run(email);
         } catch (PortalFlow.Expired expired) {
-            // Retain only configuration for the next interactive sign-in.
-            auth.remove("token");
-            auth.remove("ref");
-            auth.remove("expiresAt");
-            vault.write("connection",auth.toString());
+            session.clear();
             throw expired;
-        }
-    }
-
-    boolean configure(String url, String token) {
-        try {
-            if (url.isEmpty()) {
-                vault.write("connection", "");
-                return true;
-            }
-            URI uri = new URI(url);
-            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
-                    || uri.getUserInfo() != null || uri.getFragment() != null || uri.getQuery() != null
-                    || !token.matches("[!-~]{12,4096}")) return false;
-            vault.write("connection", new JSONObject().put("url",url).put("token",token).put("ref",UUID.randomUUID().toString()).toString());
-            return true;
-        } catch (Exception error) {
-            return false;
         }
     }
 }

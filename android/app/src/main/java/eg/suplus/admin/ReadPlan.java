@@ -11,6 +11,7 @@ final class ReadPlan {
         "activity_grades","final_grades","transcript","earned_hours","remaining_courses"};
     private final Map<String,Route> routes=new HashMap<>();
     final String lookupUrl;
+    final JSONObject signIn;
 
     static boolean perCourse(String key) {
         return "activity_grades".equals(key) || "final_grades".equals(key);
@@ -26,6 +27,10 @@ final class ReadPlan {
     ReadPlan(String config) throws Exception {
         JSONObject settings=new JSONObject(config);
         lookupUrl=settings.optString("lookupUrl","").trim();
+        JSONObject provider=settings.optJSONObject("signIn");
+        if (!settings.isNull("signIn") && provider==null)
+            throw new IllegalArgumentException("إعدادات دخول الإدارة غير صالحة.");
+        signIn=provider==null?null:BrowserLogin.fromProfile(provider.put("url",lookupUrl),"",0).profile();
         if (lookupUrl.isEmpty()) return;
         BrowserLogin.https(lookupUrl);
         JSONObject approved=settings.getJSONObject("reads");

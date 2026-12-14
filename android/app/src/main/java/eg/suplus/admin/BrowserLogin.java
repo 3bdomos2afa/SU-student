@@ -28,7 +28,7 @@ final class BrowserLogin {
         URI server = https(searchUrl);
         if (!sameOrigin(server, https(authorizationUrl)) || !sameOrigin(server, https(tokenUrl)))
             throw new IllegalArgumentException("استخدم روابط البحث والتفويض والرمز على نفس خادم الإدارة.");
-        if (clientId.isEmpty() || clientId.length()>512 || clientId.matches(".*\\s.*"))
+        if (!clientId.matches("[!-~]{1,512}"))
             throw new IllegalArgumentException("أدخل معرّف تطبيق الإدارة المسجل لدى الخدمة.");
         if (scope.length()>512 || (!scope.isEmpty() && !scope.matches("[\\x21\\x23-\\x5b\\x5d-\\x7e ]+")))
             throw new IllegalArgumentException("راجع نطاق الصلاحيات.");
@@ -72,7 +72,7 @@ final class BrowserLogin {
     }
 
     String authorize() throws Exception {
-        return authorizationUrl+"?response_type=code&client_id="+encode(clientId)
+        return authorizationUrl+"?response_type=code&prompt=login&client_id="+encode(clientId)
             +"&redirect_uri="+encode(REDIRECT)+"&code_challenge_method=S256&code_challenge="+challenge(verifier)
             +"&state="+state+(scope.isEmpty()?"":"&scope="+encode(scope));
     }
@@ -108,18 +108,23 @@ final class BrowserLogin {
             .put("tokenEndpoint",tokenUrl).put("androidClientId",clientId).put("scope",scope);
     }
 
-    JSONObject connection(JSONObject reply,long now) throws Exception {
-        Object access=reply.opt("access_token");
-        if (!(access instanceof String) || !((String)access).matches("[A-Za-z0-9._~+/\\-]+=*")
-                || ((String)access).length()>16384 || !"Bearer".equalsIgnoreCase(reply.optString("token_type")))
-            throw new IllegalArgumentException("لم تُصدر الخدمة رمز وصول للإدارة.");
-        JSONObject result=profile().put("token",access);
-        if (reply.has("expires_in")) {
-            long ttl=reply.optLong("expires_in",0);
-            if (ttl<=0 || ttl>(Long.MAX_VALUE-now)/1000)
-                throw new IllegalArgumentException("صلاحية تسجيل الدخول منتهية.");
-            result.put("expiresAt",now+ttl*1000);
+    static BrowserLogin fromProfile(JSONObject profile,String resumeAddress,long now) {
+        return new BrowserLogin(profile.optString("url"),profile.optString("authorizationEndpoint"),
+            profile.optString("tokenEndpoint"),profile.optString("androidClientId"),profile.optString("scope"),
+            resumeAddress,now);
+    }
+
+    // Rebuild v1.3 settings from an allowlist. Never restore a saved bearer or session reference.
+    static JSONObject publicSettings(JSONObject stored) throws Exception {
+        if (stored.length()==0) return new JSONObject();
+        try {
+            return fromProfile(stored,"",0).profile();
+        } catch (IllegalArgumentException incomplete) {
+            // The old manual token option had only a search URL.
+            JSONObject result=new JSONObject();
+            try { result.put("url",https(stored.optString("url")).toString()); }
+            catch (IllegalArgumentException ignored) { }
+            return result;
         }
-        return result;
     }
 }

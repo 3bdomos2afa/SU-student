@@ -1,5 +1,6 @@
 {
   "lookupUrl": "",
+  "signIn": null,
   "reads": {
     "profile": null,
     "personal": null,
