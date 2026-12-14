@@ -1,0 +1,16 @@
+{
+  "lookupUrl": "",
+  "reads": {
+    "profile": null,
+    "personal": null,
+    "current_courses": null,
+    "schedule": null,
+    "attendance": null,
+    "warnings": null,
+    "activity_grades": null,
+    "final_grades": null,
+    "transcript": null,
+    "earned_hours": null,
+    "remaining_courses": null
+  }
+}

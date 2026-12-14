@@ -32,8 +32,23 @@
     ],
     [
       "activity_grades",
-      "درجات الأنشطة",
+      "أعمال السنة والميدتيرم",
       "award"
+    ],
+    [
+      "final_grades",
+      "درجات نهاية الفصل",
+      "award"
+    ],
+    [
+      "earned_hours",
+      "الساعات المكتسبة",
+      "clock"
+    ],
+    [
+      "remaining_courses",
+      "المقررات المتبقية",
+      "book-open"
     ],
     [
       "transcript",
@@ -112,6 +127,13 @@
     ]
   ],
   "labels": {
+    "StudentID": "معرّف الطالب",
+    "CourseID": "معرّف المقرر",
+    "EarnedHours": "الساعات المكتسبة",
+    "Midterm": "الميدتيرم",
+    "FinalGrade": "درجة نهاية الفصل",
+    "course_id": "معرّف المقرر",
+    "coursework": "أعمال السنة",
     "assessments": "التقييمات",
     "Summary": "ملخص الفصل",
     "Courses": "المواد",

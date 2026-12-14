@@ -9,7 +9,7 @@ import org.json.JSONObject;
 // Contract checks only. Tests generate opaque identifiers in memory and never modify the app.
 public class RecordsTest {
     static String id() { return UUID.randomUUID().toString(); }
-    static String address() { return id()+"@example.invalid"; }
+    static String address() { return id()+"@su.edu.eg"; }
     interface Operation { void run() throws Exception; }
     static int checks;
 
@@ -26,7 +26,7 @@ public class RecordsTest {
 
     public static void main(String[] args) throws Exception {
         Records records=new Records(Files.readString(Path.of("android/app/src/main/assets/catalog.json")));
-        check(records.groups.length()==22);
+        check(records.groups.length()==25);
         for (String s:new String[]{"","[]","{}","null","email,name_ar","email,email\n,","{\"nodes\":[],\"connections\":{}}"})
             reject(()->records.lookupResult(s,address()));
         if (args.length>0) reject(()->records.lookupResult(Files.readString(Path.of(args[0])),address()));

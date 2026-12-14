@@ -17,7 +17,7 @@ final class Records {
     final JSONArray groups;
     final JSONObject labels, translations;
     private static final Pattern PRIVATE = Pattern.compile(
-        "password|secret|token|cookie|authorization|webhook|api[_-]?key|sessionid", Pattern.CASE_INSENSITIVE);
+        "pass(word|wd)?$|secret|token|cookie|authorization|webhook|api[_-]?key|session|credential|^headers$|^jwt$", Pattern.CASE_INSENSITIVE);
     private static final String WRONG = "البريد في الملف لا يطابق الطالب المطلوب.";
 
     Records(String catalog) throws Exception {
@@ -40,9 +40,9 @@ final class Records {
     }
 
     static String email(String raw) {
-        String address = raw.trim().toLowerCase(Locale.ROOT);
-        if (address.length() > 254 || !address.matches("[a-z0-9][a-z0-9._%+\\-]*@[a-z0-9-]+(?:\\.[a-z0-9-]+)+"))
-            throw new IllegalArgumentException("اكتب البريد الجامعي كاملًا.");
+        String address = raw==null?"":raw.trim().toLowerCase(Locale.ROOT);
+        if (address.indexOf('@')>64 || !address.matches("[a-z0-9][a-z0-9_%+\\-]*(?:\\.[a-z0-9_%+\\-]+)*@su\\.edu\\.eg"))
+            throw new IllegalArgumentException("اكتب بريدًا جامعيًا صحيحًا ينتهي بـ ‎@su.edu.eg");
         return address;
     }
 
@@ -66,7 +66,7 @@ final class Records {
         return !text(v).isEmpty();
     }
 
-    private static void clean(Object value, int depth) {
+    static void clean(Object value, int depth) {
         if (depth > 15) throw new IllegalArgumentException("تفاصيل السجل متداخلة أكثر من اللازم.");
         if (value instanceof JSONObject) {
             JSONObject obj = (JSONObject)value;
@@ -80,7 +80,7 @@ final class Records {
         }
     }
 
-    private static Object decode(Object raw) throws Exception {
+    static Object decode(Object raw) throws Exception {
         if (!(raw instanceof String)) return raw;
         String value = ((String)raw).trim();
         if (!value.startsWith("{") && !value.startsWith("[")) return value;
@@ -169,7 +169,7 @@ final class Records {
         return result.put("archive_payload",sections.put("activity_grades",grades));
     }
 
-    private static int slot(Object value) {
+    static int slot(Object value) {
         JSONObject row = object(value);
         String day = field(row,"day","WeekDay").toLowerCase(Locale.ROOT);
         String[] days = {"saturday|sat|السبت","sunday|sun|الأحد|الاحد","monday|mon|الاثنين|الإثنين",
@@ -222,7 +222,8 @@ final class Records {
         profile = sections.getJSONObject("profile");
         profile.put("email",address);
         String name = field(profile,"name_ar","name_en");
-        if (name.isEmpty()) throw new IllegalArgumentException("اسم الطالب غير موجود في السجل.");
+        if (name.isEmpty() && field(profile,"student_id","StudentID").isEmpty())
+            throw new IllegalArgumentException("اسم الطالب ومعرّفه غير موجودين في السجل.");
         JSONArray schedule = sections.optJSONArray("schedule");
         if (schedule != null) {
             List<Object> slots = new ArrayList<>();
@@ -230,7 +231,7 @@ final class Records {
             Collections.sort(slots, (a,b) -> Integer.compare(slot(a),slot(b)));
             sections.put("schedule",new JSONArray(slots));
         }
-        return new JSONObject().put("email",address).put("name",name).put("sections",sections)
+        return new JSONObject().put("email",address).put("name",name.isEmpty()?address:name).put("sections",sections)
             .put("updated",date(field(row,"last_sync"))).put("partial","partial".equals(field(row,"data_status")));
     }
 

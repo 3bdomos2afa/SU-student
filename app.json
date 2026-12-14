@@ -2,12 +2,12 @@
   "expo": {
     "name": "SU++",
     "slug": "su-plus-plus",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "platforms": ["android"],
     "scheme": "eg.suplus.admin",
     "android": {
       "package": "eg.suplus.admin",
-      "versionCode": 3
+      "versionCode": 4
     }
   }
 }

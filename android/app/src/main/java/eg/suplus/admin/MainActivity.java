@@ -25,6 +25,9 @@ public final class MainActivity extends Ui {
     private Vault vault;
     private AdminApi api;
     private Records records;
+    private ReadPlan plan;
+    private final android.os.Handler timer=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable expiryCheck=this::checkExpiry;
     private BrowserLogin pending;
     private JSONObject loginSettings=new JSONObject();
     private JSONObject contacts=new JSONObject(), selected;
@@ -50,6 +53,7 @@ public final class MainActivity extends Ui {
         }
         try {
             records=new Records(AdminApi.readLimited(getAssets().open("catalog.json")));
+            plan=new ReadPlan(AdminApi.readLimited(getAssets().open("portal-reads.json")));
         } catch (Exception error) {
             message("تعذّر قراءة ملفات التطبيق.");
             return;
@@ -58,6 +62,7 @@ public final class MainActivity extends Ui {
     }
 
     private void lock() {
+        timer.removeCallbacks(expiryCheck);
         unlocked=false;
         ++generation;
         ++task;
@@ -112,14 +117,16 @@ public final class MainActivity extends Ui {
             try {
                 String url=vault.read("connection"), stored=vault.read("contacts");
                 JSONObject profile=url.isEmpty()?new JSONObject():new JSONObject(url);
+                boolean active=!profile.optString("token").isEmpty();
                 profile.remove("token");
+                profile.remove("ref");
                 String server=profile.optString("url");
                 JSONObject state=new JSONObject(stored.isEmpty()?"{}":stored);
                 runOnUiThread(()->{
                     if (!alive() || current!=generation) return;
                     contacts=state;
                     loginSettings=profile;
-                    endpoint=server;
+                    endpoint=active?server:"";
                     home();
                     if (redirect!=null) {
                         String callback=redirect;
@@ -171,6 +178,7 @@ public final class MainActivity extends Ui {
     }
 
     private void home() {
+        timer.removeCallbacks(expiryCheck);
         if (!unlocked) return;
         selected=null;
         tab="";
@@ -327,11 +335,19 @@ public final class MainActivity extends Ui {
         pending=null;
         LinearLayout body=layout(false);
         AlertDialog d=dialog("ربط الإدارة",body);
-        add(body,txt("دخول الإدارة من المتصفح",16,INK,true),2);
-        add(body,txt("اكتب إعدادات خدمة الإدارة الرسمية. كلمة السر بتدخلها في موقع الجامعة على موبايلك.",13,MUTED,false),6);
-        EditText url=input("رابط البحث الآمن HTTPS",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI,endpoint);
-        add(body,txt("رابط البحث عن طالب",12,MUTED,true),14);
+        add(body,txt("اعتماد الإدارة",16,INK,true),2);
+        add(body,txt("اربط حساب الإدارة مرة واحدة. يُستخدم البريد للبحث فقط بعد التحقق من صلاحياتك.",13,MUTED,false),6);
+        String configured=endpoint.isEmpty()?loginSettings.optString("url",plan.lookupUrl):endpoint;
+        EditText url=input("رابط البحث الآمن HTTPS",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI,configured);
+        add(body,txt("رابط البحث الرسمي للقراءة فقط",12,MUTED,true),14);
         add(body,url,5);
+        add(body,button("عندي رمز وصول من الإدارة","shield-check",TONES[0],PURPLE,()->{
+            d.dismiss();
+            tokenSettings(resumeLookup,value(url));
+        }),10);
+        int configuredReads=plan.count(configured);
+        add(body,txt(configuredReads==0?"هيظهر محتوى رد البحث فقط. طلبات الأقسام المنفصلة غير مفعّلة.":"عدد طلبات الأقسام الموثّقة للعنوان المحفوظ "+configuredReads,12,MUTED,false),8);
+        add(body,txt("أو سجّل الدخول من المتصفح",14,INK,true),16);
         LinearLayout options=layout(false);
         add(body,options,2);
         EditText authorization=configField(options,"رابط التفويض","authorizationEndpoint");
@@ -361,10 +377,6 @@ public final class MainActivity extends Ui {
                 error("تعذّر فتح المتصفح على الجهاز.");
             }
         }),12);
-        add(body,button("عندي رمز وصول من الإدارة",null,WHITE,PURPLE,()->{
-            d.dismiss();
-            tokenSettings(resumeLookup,value(url));
-        }),7);
         if (!endpoint.isEmpty()) add(body,button("فصل الاتصال ومسح رمز الوصول",null,WHITE,RED,()->{
             if (!api.configure("","")) {error("تعذّر فصل السيرفر."); return;}
             loginSettings=new JSONObject();
@@ -467,28 +479,57 @@ public final class MainActivity extends Ui {
             return;
         }
         int id=++task;
+        int ticket=api.ticket();
         begin("جارٍ فتح الملف…",true);
         worker.execute(()->{
             try {
-                JSONObject record=api.fetch(records,address);
+                JSONObject record=api.fetch(records,plan,address,ticket,key->runOnUiThread(()->{
+                    if (alive() && task==id && loading && progress!=null)
+                        progress.setMessage("جارٍ تحميل "+sectionName(key)+"…");
+                }));
                 runOnUiThread(()->{
                     if (!alive() || id!=task) return;
-                    end(); selected=record; overview();
+                    end(); selected=record; checkExpiry(); if (selected!=null) overview();
                 });
             } catch (Exception | StackOverflowError ex) {
                 runOnUiThread(()->{
                     if (!alive() || id!=task) return;
                     end(); home();
-                    if (ex instanceof AdminApi.SignInRequired) {
-                        notice=new AlertDialog.Builder(this).setMessage("انتهت الجلسة أو الخدمة رفضت رمز الوصول.")
-                            .setPositiveButton("إعادة الدخول",(d,w)->settings(true))
-                            .setNegativeButton("إلغاء",null).show();
+                    if (ex instanceof PortalFlow.Expired) {
+                        requireLogin();
                         return;
                     }
                     error(ex instanceof IllegalArgumentException ? ex.getMessage() : "تعذّر استرجاع بيانات الطالب. راجع مصدر البيانات.");
                 });
             }
         });
+    }
+
+    private void requireLogin() {
+        if (sheet!=null) sheet.dismiss();
+        if (notice!=null) notice.dismiss();
+        if (!endpoint.isEmpty()) {
+            try { loginSettings.put("url",endpoint); } catch (org.json.JSONException ignored) { }
+        }
+        endpoint="";
+        home();
+        notice=new AlertDialog.Builder(this).setMessage(PortalFlow.EXPIRED)
+            .setPositiveButton("إعادة الدخول",(d,w)->settings(true))
+            .setNegativeButton("إلغاء",null).show();
+    }
+
+    private void checkExpiry() {
+        timer.removeCallbacks(expiryCheck);
+        if (!alive() || selected==null) return;
+        long deadline=selected.optJSONObject("session").optLong("expiresAt",Long.MAX_VALUE);
+        if (deadline==Long.MAX_VALUE) return;
+        long left=deadline-System.currentTimeMillis();
+        if (left<=0) {
+            ++task;
+            api.cancel();
+            end();
+            requireLogin();
+        } else timer.postDelayed(expiryCheck,Math.min(left,60000));
     }
 
     private void nav() {
@@ -533,6 +574,58 @@ public final class MainActivity extends Ui {
         throw new IllegalArgumentException();
     }
 
+    private String sectionName(String key) {
+        return "lookup".equals(key)?"ملف الطالب":group(key).optString(1);
+    }
+
+    private JSONObject result(String section) {
+        return selected.optJSONObject("normalized").optJSONObject(section);
+    }
+
+    private String stateLabel(String state) {
+        switch (state) {
+            case "success": return "عرض البيانات";
+            case "empty": return "رد فارغ";
+            case "partial": return "بيانات جزئية";
+            case "forbidden": return "صلاحية غير كافية";
+            case "not_found": return "مسار أو معرّف غير صحيح";
+            case "missing_id": return "معرّف ناقص";
+            case "skipped": return "طلب متخطّى";
+            case "disabled": return "الطلب غير مفعّل";
+            case "parse_error": return "تنسيق غير معروف";
+            case "network_error": return "تعذّر الاتصال";
+            case "portal_error": case "http_error": return "خطأ من البوابة";
+            default: return "غير مرفق في الرد";
+        }
+    }
+
+    private void report() {
+        LinearLayout body=layout(false);
+        dialog("تفاصيل البحث",body);
+        JSONObject session=selected.optJSONObject("session");
+        String time=field(session,"fetchedAt");
+        add(body,txt("آخر بحث",12,MUTED,true),3);
+        add(body,txt(time,12,INK,false),3);
+        if (field(session,"studentId").isEmpty()) add(body,txt(PortalFlow.MISSING_STUDENT,13,RED,true),8);
+        JSONArray list=selected.optJSONArray("requests");
+        add(body,txt("طلبات البوابة",16,INK,true),15);
+        for (int i=0;i<list.length();i++) {
+            JSONObject row=list.optJSONObject(i);
+            int code=row.optInt("httpCode");
+            String state=field(row,"status");
+            String label=state.equals("success")?"تم الاستلام":stateLabel(state);
+            add(body,txt(join(sectionName(field(row,"section")),code>0?"HTTP "+code:"",label),12,
+                    state.equals("success")?ACCENTS[1]:RED,true),9);
+            if (present(row.opt("message"))) add(body,txt(field(row,"message"),12,MUTED,false),2);
+        }
+        for (String key:ReadPlan.ORDER) {
+            JSONObject item=result(key);
+            String status=field(item,"status");
+            if (status.equals("disabled") || status.equals("missing_id") || status.equals("skipped") || status.equals("partial"))
+                add(body,txt(join(sectionName(key),field(item,"message")),12,MUTED,false),9);
+        }
+    }
+
     private String score(JSONObject academic,String key) {
         return present(academic.opt(key))?pretty(key,academic.opt(key)):"—";
     }
@@ -557,11 +650,10 @@ public final class MainActivity extends Ui {
             lookup(email);
         }));
         add(page,heading,0);
-        JSONObject data=selected.optJSONObject("sections");
-        JSONObject profile=data.optJSONObject("profile");
+        JSONObject profile=result("profile").optJSONObject("data");
         String info=join(field(profile,"student_code"),field(profile,"major","department"),field(profile,"level"));
         add(page,button(info.isEmpty()?"الملف الأكاديمي":info,"chevron-left",BG,PURPLE,()->section("profile")),3);
-        JSONObject academic=data.optJSONObject("academic");
+        JSONObject academic=result("academic").optJSONObject("data");
         LinearLayout progress=tile(PURPLE,25,20);
         add(progress,txt("التقدّم الدراسي",13,LIME,true),0);
         String earned=field(academic,"completed_hours");
@@ -582,10 +674,12 @@ public final class MainActivity extends Ui {
         add(progress,scores,10);
         tap(progress,()->section("academic"));
         add(page,progress,3);
-        long updated=selected.optLong("updated");
-        String date=updated==0?"":android.text.format.DateFormat.format("yyyy/MM/dd",new Date(updated)).toString();
-        add(page,centered(join("بحث مباشر",date,
-            selected.optBoolean("partial")?"البيانات جزئية":""),11,MUTED),9);
+        JSONObject state=selected.optJSONObject("session");
+        long fetched=java.time.Instant.parse(field(state,"fetchedAt")).toEpochMilli();
+        String date=android.text.format.DateFormat.format("HH:mm",new Date(fetched)).toString();
+        add(page,button(join("تفاصيل البحث",date,selected.optBoolean("partial")?"البيانات جزئية":""),
+            "chevron-left",BG,PURPLE,this::report),4);
+        if (field(state,"studentId").isEmpty()) add(page,txt(PortalFlow.MISSING_STUDENT,12,RED,true),4);
 
         LinearLayout quick=layout(true);
         flex(quick,txt("الخدمات",18,INK,true),0);
@@ -610,8 +704,9 @@ public final class MainActivity extends Ui {
         flex(schedule,txt("الجدول الدراسي",18,INK,true),0);
         schedule.addView(button("عرض الكل","chevron-left",BG,PURPLE,()->section("schedule")));
         add(page,schedule,18);
-        JSONArray slots=data.optJSONArray("schedule");
-        if (slots==null || slots.length()==0) add(page,centered(present(data.opt("schedule"))?"اضغط عرض الكل لفتح الجدول":"مفيش جدول في السجل",13,MUTED),14);
+        JSONObject timetable=result("schedule");
+        JSONArray slots=timetable.optJSONArray("data");
+        if (slots==null || slots.length()==0) add(page,centered(present(timetable.opt("data"))?"اضغط عرض الكل لفتح الجدول":field(timetable,"message"),13,MUTED),14);
         else for (int i=0;i<Math.min(3,slots.length());i++) {
             JSONObject row=slots.optJSONObject(i);
             if (row==null) continue;
@@ -641,8 +736,8 @@ public final class MainActivity extends Ui {
             glyph.setBackground(bg(TONES[i%5],15));
             item.addView(glyph);
             add(item,txt(g.optString(1),14,INK,true),10);
-            boolean available=present(selected.optJSONObject("sections").opt(key));
-            add(item,txt(available?"عرض البيانات":"غير متاح",11,available?PURPLE:MUTED,true),5);
+            String state=field(result(key),"status");
+            add(item,txt(stateLabel(state),11,state.equals("success")?PURPLE:MUTED,true),5);
             tap(item,()->section(key));
             flex(row,item,i%2==0?0:10);
         }
@@ -688,9 +783,15 @@ public final class MainActivity extends Ui {
         screen();
         top(group(key).optString(1),this::onBackPressed);
         add(page,txt(field(selected,"name"),13,MUTED,true),10);
-        Object value=selected.optJSONObject("sections").opt(key);
-        if (!present(value)) add(page,centered("مفيش بيانات في القسم ده",14,MUTED),55);
-        else {
+        JSONObject section=result(key);
+        Object value=section.opt("data");
+        if (present(section.opt("message"))) {
+            LinearLayout note=tile(WHITE,18,17);
+            add(note,txt(stateLabel(field(section,"status")),14,PURPLE,true),0);
+            add(note,txt(field(section,"message"),13,MUTED,false),5);
+            add(page,note,14);
+        }
+        if (present(value)) {
             JSONArray items=value instanceof JSONArray?(JSONArray)value:new JSONArray().put(value);
             renderBatch(items,0);
         }
@@ -724,6 +825,7 @@ public final class MainActivity extends Ui {
     }
 
     @Override protected void onDestroy() {
+        timer.removeCallbacks(expiryCheck);
         if (pinPad!=null) pinPad.dispose();
         task++;
         api.cancel();

@@ -5,16 +5,22 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
+import java.io.IOException;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.CancellationException;
 import java.nio.charset.StandardCharsets;
 import javax.net.ssl.HttpsURLConnection;
 
 final class AdminApi {
     final Vault vault;
     private volatile HttpsURLConnection activeRequest;
+    private final AtomicInteger epoch=new AtomicInteger();
 
     AdminApi(Vault vault) { this.vault = vault; }
 
     void cancel() {
+        epoch.incrementAndGet();
         HttpsURLConnection conn = activeRequest;
         if (conn != null) conn.disconnect();
     }
@@ -35,20 +41,23 @@ final class AdminApi {
         }
     }
 
-    static final class SignInRequired extends Exception { }
 
     private HttpsURLConnection post(String target,String type) throws Exception {
-        HttpsURLConnection connection=(HttpsURLConnection) BrowserLogin.https(target).toURL().openConnection();
+        return open(BrowserLogin.https(target),"POST",type);
+    }
+
+    private HttpsURLConnection open(URI target,String method,String type) throws IOException {
+        HttpsURLConnection connection=(HttpsURLConnection)target.toURL().openConnection();
         activeRequest=connection;
         connection.setInstanceFollowRedirects(false);
         connection.setUseCaches(false);
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(25000);
-        connection.setRequestMethod("POST");
+        connection.setRequestMethod(method);
         connection.setRequestProperty("Content-Type",type+"; charset=utf-8");
         connection.setRequestProperty("Accept","application/json");
         connection.setRequestProperty("Cache-Control","no-store");
-        connection.setDoOutput(true);
+        connection.setDoOutput("POST".equals(method));
         return connection;
     }
 
@@ -62,33 +71,70 @@ final class AdminApi {
                 throw new IllegalArgumentException("تعذّر إتمام تسجيل الدخول. راجع إعدادات تطبيق الإدارة.");
             JSONObject reply=new JSONObject(readLimited(connection.getInputStream(),65536));
             JSONObject auth=session.connection(reply,System.currentTimeMillis());
-            vault.write("connection",auth.toString());
+            vault.write("connection",auth.put("ref",UUID.randomUUID().toString()).toString());
         } finally {
             connection.disconnect();
             activeRequest=null;
         }
     }
 
-    JSONObject fetch(Records records, String email) throws Exception {
-        HttpsURLConnection connection = null;
-        try {
-            JSONObject auth = new JSONObject(vault.read("connection"));
-            if (auth.optLong("expiresAt",Long.MAX_VALUE)<=System.currentTimeMillis()) throw new SignInRequired();
-            connection=post(auth.getString("url"),"application/json");
-            connection.setRequestProperty("Authorization", "Bearer " + auth.getString("token"));
-            byte[] data = new JSONObject().put("email", email).toString().getBytes(StandardCharsets.UTF_8);
-            try (OutputStream out = connection.getOutputStream()) {
-                out.write(data);
+    int ticket() { return epoch.get(); }
+
+    JSONObject fetch(Records records,ReadPlan plan,String email,int ticket,PortalFlow.Progress progress) throws Exception {
+        if (epoch.get()!=ticket) throw new CancellationException();
+        String stored=vault.read("connection");
+        if (stored.isEmpty()) throw new PortalFlow.Expired();
+        JSONObject auth=new JSONObject(stored);
+        String token=auth.optString("token");
+        if (token.isEmpty()) throw new PortalFlow.Expired();
+        if (!auth.has("ref")) vault.write("connection",auth.put("ref",UUID.randomUUID().toString()).toString());
+        PortalFlow.Session session=new PortalFlow.Session(auth.getString("url"),auth.getString("ref"),
+            auth.optLong("expiresAt",Long.MAX_VALUE));
+        PortalFlow.Client client=new PortalFlow.Client() {
+            public boolean cancelled() { return epoch.get()!=ticket; }
+
+            public PortalFlow.Reply send(String key,String address,String student,String course) throws IOException {
+                boolean lookup=key.equals("lookup");
+                URI uri;
+                try {
+                    uri=lookup?BrowserLogin.https(session.lookup):plan.target(session.lookup,key,student,course);
+                } catch (Exception invalid) { throw new IOException("Read route unavailable"); }
+                HttpsURLConnection connection=open(uri,lookup?"POST":"GET","application/json");
+                try {
+                    if (cancelled()) throw new CancellationException();
+                    connection.setRequestProperty("Authorization","Bearer "+token);
+                    if (lookup) {
+                        byte[] request;
+                        try {
+                            request=new JSONObject().put("email",address).toString().getBytes(StandardCharsets.UTF_8);
+                        } catch (Exception invalid) { throw new IOException("Invalid lookup"); }
+                        try (OutputStream out=connection.getOutputStream()) { out.write(request); }
+                    }
+                    int code=connection.getResponseCode();
+                    InputStream input=code>=400?connection.getErrorStream():connection.getInputStream();
+                    String raw="";
+                    if (input!=null) {
+                        try { raw=readLimited(input); }
+                        catch (Exception e) {
+                            if (code>=200 && code<300) throw new IOException("Unreadable response");
+                        }
+                    }
+                    return new PortalFlow.Reply(code,raw);
+                } finally {
+                    connection.disconnect();
+                    activeRequest=null;
+                }
             }
-            int status = connection.getResponseCode();
-            if (status==401) throw new SignInRequired();
-            if (status==403) throw new IllegalArgumentException("حساب الإدارة غير مصرح له بعرض هذا السجل.");
-            if (status==404) throw new IllegalArgumentException("الطالب غير موجود في السجلات المصرح بها.");
-            if (status!=200) throw new IllegalArgumentException("تعذّر استرجاع السجل من السيرفر.");
-            return records.lookupResult(readLimited(connection.getInputStream()),email);
-        } finally {
-            if (connection != null) connection.disconnect();
-            activeRequest = null;
+        };
+        try {
+            return new PortalFlow(records,plan,session,client,progress).run(email);
+        } catch (PortalFlow.Expired expired) {
+            // Retain only configuration for the next interactive sign-in.
+            auth.remove("token");
+            auth.remove("ref");
+            auth.remove("expiresAt");
+            vault.write("connection",auth.toString());
+            throw expired;
         }
     }
 
@@ -102,7 +148,7 @@ final class AdminApi {
             if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
                     || uri.getUserInfo() != null || uri.getFragment() != null || uri.getQuery() != null
                     || !token.matches("[!-~]{12,4096}")) return false;
-            vault.write("connection", new JSONObject().put("url", url).put("token", token).toString());
+            vault.write("connection", new JSONObject().put("url",url).put("token",token).put("ref",UUID.randomUUID().toString()).toString());
             return true;
         } catch (Exception error) {
             return false;
