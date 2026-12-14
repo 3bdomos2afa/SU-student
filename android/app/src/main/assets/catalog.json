@@ -1,0 +1,233 @@
+{
+  "groups": [
+    [
+      "profile",
+      "الملف الأكاديمي",
+      "user-round"
+    ],
+    [
+      "personal",
+      "البيانات الشخصية",
+      "bookmark"
+    ],
+    [
+      "academic",
+      "المعدل والتقدّم",
+      "chart-column"
+    ],
+    [
+      "summaries",
+      "ملخص الفصول",
+      "layers"
+    ],
+    [
+      "current_courses",
+      "المواد الحالية",
+      "book-open"
+    ],
+    [
+      "schedule",
+      "الجدول الدراسي",
+      "calendar"
+    ],
+    [
+      "activity_grades",
+      "درجات الأنشطة",
+      "award"
+    ],
+    [
+      "transcript",
+      "السجل الدراسي",
+      "file-text"
+    ],
+    [
+      "attendance",
+      "نسب الحضور والغياب",
+      "clock"
+    ],
+    [
+      "absence_details",
+      "تفاصيل الغياب",
+      "clipboard-list"
+    ],
+    [
+      "warnings",
+      "الإنذارات",
+      "triangle-alert"
+    ],
+    [
+      "registration",
+      "التسجيل والساعات",
+      "square-pen"
+    ],
+    [
+      "available_courses",
+      "المواد المتاحة",
+      "layout-grid"
+    ],
+    [
+      "allowed_forbidden",
+      "المسموح والممنوع",
+      "shield-check"
+    ],
+    [
+      "advising",
+      "الإرشاد الأكاديمي",
+      "user-round"
+    ],
+    [
+      "previous_courses",
+      "المواد السابقة",
+      "book-open"
+    ],
+    [
+      "dropped_courses",
+      "المواد المنسحَب منها",
+      "log-out"
+    ],
+    [
+      "basic_courses",
+      "المواد الأساسية",
+      "layers"
+    ],
+    [
+      "academic_years",
+      "السنوات الدراسية",
+      "calendar"
+    ],
+    [
+      "semesters",
+      "الفصول الدراسية",
+      "calendar"
+    ],
+    [
+      "survey",
+      "الاستبيانات",
+      "clipboard-list"
+    ],
+    [
+      "military",
+      "التربية العسكرية",
+      "shield-check"
+    ]
+  ],
+  "labels": {
+    "assessments": "التقييمات",
+    "Summary": "ملخص الفصل",
+    "Courses": "المواد",
+    "data": "التفاصيل",
+    "FirstNameEN": "الاسم الأول",
+    "SecondNameEN": "الاسم الثاني",
+    "ThirdNameEN": "الاسم الثالث",
+    "LastNameEN": "اسم العائلة",
+    "name_ar": "الاسم بالعربي",
+    "name_en": "الاسم بالإنجليزي",
+    "department": "القسم",
+    "major": "التخصص",
+    "level": "المستوى",
+    "student_code": "الرقم الجامعي",
+    "student_id": "معرّف الطالب",
+    "email": "البريد الجامعي",
+    "completed_hours": "الساعات المكتسبة",
+    "remaining_hours": "الساعات المتبقية",
+    "standing": "الحالة الأكاديمية",
+    "course_code": "كود المادة",
+    "course_name": "المادة",
+    "credit_hours": "الساعات المعتمدة",
+    "section": "المجموعة",
+    "instructor": "المحاضر",
+    "day": "اليوم",
+    "start_time": "من",
+    "end_time": "إلى",
+    "room": "القاعة",
+    "building": "المبنى",
+    "available_seats": "الأماكن المتاحة",
+    "capacity": "السعة",
+    "status": "الحالة",
+    "semester": "الفصل الدراسي",
+    "grade": "التقدير",
+    "attempt": "المحاولة",
+    "drop_count": "مرات الانسحاب",
+    "credits": "الساعات",
+    "period": "فترة التسجيل",
+    "request_period": "فترة الطلبات",
+    "reservation": "الحجز",
+    "courses": "المواد",
+    "gpa": "معدل الفصل",
+    "cgpa": "المعدل التراكمي",
+    "CourseCode": "كود المادة",
+    "CourseNameEN": "المادة",
+    "CourseName": "المادة",
+    "CourseNameAr": "اسم المادة",
+    "CreditHours": "الساعات",
+    "GradeName": "التقدير",
+    "Grade": "الدرجة",
+    "QualityPoints": "النقاط",
+    "SemesterNameEN": "الفصل الدراسي",
+    "TypeNameEN": "النوع",
+    "SectionNumber": "المجموعة",
+    "WeekDay": "اليوم",
+    "StartTime": "من",
+    "EndTime": "إلى",
+    "RoomName": "القاعة",
+    "FloorName": "الدور",
+    "BuildingName": "المبنى",
+    "InstructorName": "المحاضر",
+    "IsOnline": "أونلاين",
+    "AbsencePercentage": "نسبة الغياب",
+    "AbcensePercentage": "نسبة الغياب",
+    "TotalSections": "عدد المحاضرات",
+    "AttenDay": "التاريخ",
+    "AttendanceStatus": "الحالة",
+    "ActivityName": "النشاط",
+    "StudentDegree": "الدرجة",
+    "MaxDegree": "الحد الأقصى",
+    "CGPA": "المعدل التراكمي",
+    "GPA": "معدل الفصل",
+    "EarnedCredits": "الساعات المكتسبة",
+    "CumEarnedCredits": "إجمالي الساعات المكتسبة",
+    "CumAttemptCredits": "الساعات المسجلة",
+    "CumQualityPoints": "مجموع النقاط",
+    "StudentCode": "الرقم الجامعي",
+    "FacultyName_EN": "الكلية",
+    "UniversityName_EN": "الجامعة",
+    "UniversityName": "الجامعة",
+    "GenderName": "النوع",
+    "NationalityNameEN": "الجنسية",
+    "GovernorateNameEN": "المحافظة",
+    "CountryNameEN": "الدولة",
+    "IsActive": "نشط",
+    "RegistrationStartDate": "بداية التسجيل",
+    "RegistrationEndDate": "نهاية التسجيل",
+    "Year": "السنة",
+    "Price": "الرسوم",
+    "IsPaid": "تم الدفع",
+    "IsSuccess": "نجح",
+    "StartDate": "البداية",
+    "EndDate": "النهاية",
+    "CourseStatusEn": "الحالة",
+    "StatusNameEN": "الحالة",
+    "DecisionText": "القرار",
+    "Percentage": "النسبة",
+    "Degree": "المجموع"
+  },
+  "translations": {
+    "LCTR": "محاضرة",
+    "LCLB": "عملي",
+    "LCTU": "تمارين",
+    "Unexcused Absent": "غياب بدون عذر",
+    "Excused Absent": "غياب بعذر",
+    "Absent": "غياب",
+    "Present": "حضور",
+    "Fall": "خريف",
+    "Spring": "ربيع",
+    "Summer": "صيف",
+    "Saturday": "السبت",
+    "Sunday": "الأحد",
+    "Monday": "الاثنين",
+    "Tuesday": "الثلاثاء",
+    "Wednesday": "الأربعاء",
+    "Thursday": "الخميس",
+    "Friday": "الجمعة"
+  }
+}

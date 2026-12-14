@@ -1,0 +1,31 @@
+apply plugin: 'com.android.application'
+
+def generatedPin = layout.buildDirectory.dir('generated/pin/assets')
+def writePin = tasks.register('generateAdminPin', Exec) {
+    // The secret never appears on the command line or in Gradle's tracked inputs.
+    outputs.dir(generatedPin)
+    outputs.upToDateWhen { false }
+    outputs.doNotCacheIf('Build-specific PIN verifier') { true }
+    workingDir rootProject.projectDir.parentFile
+    commandLine new File(System.getProperty('java.home'), 'bin/java'), 'scripts/GeneratePin.java',
+        generatedPin.get().file('unlock.bin').asFile.absolutePath
+}
+
+android {
+    namespace 'eg.suplus.admin'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'eg.suplus.admin'
+        minSdk 26
+        targetSdk 35
+        versionCode 3
+        versionName '1.2.0'
+    }
+    sourceSets.main.assets.srcDir(generatedPin)
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+tasks.named('preBuild').configure { dependsOn writePin }
