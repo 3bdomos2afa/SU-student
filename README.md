@@ -6,7 +6,23 @@ An Expo (React Native) mobile app for the UnicodeSIS student portal: glass UI, A
 
 ![UnicodeSIS web sign-in screen](docs/preview.svg)
 
-> Quick summary in English above; the rest of this README is in Arabic.
+## Project overview
+
+SU Student is an **unofficial** mobile companion for the university portal. It groups academic services, study planning, and GPA tools in a bilingual interface. The Expo web preview is for exploring the UI; it is not evidence that a live university sign-in succeeds.
+
+| Layer | Technology | What it handles |
+| :--- | :--- | :--- |
+| App | TypeScript, React Native, Expo | Shared mobile UI and device features |
+| Navigation | Expo Router | Tabs and dedicated service/course screens |
+| Local experience | AsyncStorage, NetInfo, Expo SecureStore | Cached results, connectivity signals and protected session storage |
+| Optional device lock | Expo LocalAuthentication | Device biometric prompt where supported |
+| Distribution | EAS Build | Internal Android preview builds and signed platform builds |
+
+**Source map:** [routes and tabs](src/app) · [curriculum and planning helpers](src/data) · [shared UI](src/components) · [application state](src/context) · [build profiles](eas.json).
+
+This README describes the default branch. For the separate V7 development line, use its [own setup instructions](https://github.com/3bdomos2afa/SU-student/tree/V7#readme).
+
+> التفاصيل وخطوات التشغيل بالعربي تحت.
 
 ---
 
