@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SU++ | شاشات الإدارة</title>
+<style>
+@font-face{font-family:Alexandria;src:url(../android/app/src/main/assets/Alexandria.ttf)}
+*{box-sizing:border-box}
+body{margin:0;font-family:Alexandria,Tahoma,sans-serif;background:#f4f2fa;color:#1d192f}
+main{max-width:1360px;margin:auto;display:grid;grid-template-columns:310px 1fr;min-height:100dvh}
+aside{background:#fff;padding:28px 22px 0;height:100dvh;display:flex;flex-direction:column;position:sticky;top:0}
+header{display:flex;align-items:center;gap:12px}header img{width:50px}
+h1{font-size:18px;margin:0 0 4px;line-height:1.5}
+small,span{color:#676279;font-size:12px}b{font-weight:750;letter-spacing:-.035em}
+input,button,a{font:inherit;font-size:13px}
+input{width:100%;background:#f6f4fb;border:1px solid #e4dfef;border-radius:14px;padding:14px;margin:26px 0 10px}
+button{border:0;background:none;color:inherit;cursor:pointer}
+button:hover,a:hover{background:#ede8fe}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #836afa}
+nav{overflow-y:auto;scrollbar-width:thin;padding-bottom:20px}
+h3{font-weight:500;color:#797288;font-size:12px;padding:4px 11px;margin:12px 0 4px}
+nav button{display:flex;align-items:center;text-align:right;gap:13px;width:100%;padding:13px;border-radius:13px;margin:3px 0}
+nav button[aria-current=true]{color:#5031ce;background:#eee9ff;font-weight:650}
+nav span{font-size:11px;color:#827a93;font-variant-numeric:tabular-nums}
+article{padding:34px clamp(22px,5vw,84px);display:flex;flex-direction:row;justify-content:space-evenly;align-items:center;gap:clamp(25px,5vw,70px);min-width:0}
+section{max-width:345px;flex:1}
+strong{display:inline-block;background:#e3dcff;color:#5231c6;font-size:12px;padding:9px 15px;border-radius:22px}
+h2{font-size:clamp(23px,2.6vw,38px);margin:18px 0 8px;line-height:1.5}
+p{font-size:15px;line-height:2;color:#5a536d;margin:10px 0 20px}
+footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+footer button,footer a{border-radius:15px;text-decoration:none;padding:12px 18px;background:white;color:#5332cb}
+footer button:first-child{color:white;background:#6242dc}footer button:hover:first-child{background:#462bb7}
+figure{margin:0;border-radius:32px;border:7px solid #211d33;overflow:auto;scrollbar-width:none;box-shadow:0 26px 55px #3f23762c;background:#f1eef9;width:min(340px,40vh,41%);max-height:85dvh;direction:ltr}
+figure img{display:block;width:100%}nav p{padding:12px;font-size:13px}
+@media(max-width:920px){main{display:block}aside{height:auto;position:static;padding:16px 16px 9px}
+input{padding:10px;margin:14px 0 5px}nav{display:flex;gap:5px;overflow:auto;padding:0}nav button{white-space:nowrap;width:auto;padding:11px}h3{display:none}
+article{display:flex;flex-direction:column;padding:16px;gap:16px}section{width:100%;text-align:center;max-width:none}
+figure{width:min(315px,90vw);max-height:80dvh}h2{font-size:21px;margin:4px 0}strong{padding:5px 12px;font-size:11px}
+p{font-size:13px;margin:2px 0 11px}footer{justify-content:center}footer button,footer a{padding:10px 15px}}
+</style>
+<main>
+<aside>
+<header><img src="../assets/images/splash-icon.png" alt=""><div><h1>شاشات <b dir="ltr">SU++</b></h1><small>أندرويد · قبل ربط حساب الإدارة</small></div></header>
+<input id="filter" type="search" aria-label="البحث في الشاشات" placeholder="ابحث عن شاشة أو خدمة">
+<nav aria-label="قائمة الشاشات"></nav>
+</aside>
+<article>
+<section aria-live="polite">
+<strong id="position"></strong>
+<h2></h2><p></p>
+<footer><button id="next">التالية ←</button><button id="prev">→ السابقة</button><a id="save" download>تنزيل الصورة</a></footer>
+</section>
+<figure tabindex="0" aria-label="صورة شاشة أندرويد"><img id="screen" alt=""></figure>
+</article>
+</main>
+<script src="screens.js"></script>
+<script>
+const el=s=>document.querySelector(s), nav=el('nav'), photo=el('#screen');
+let current=0;
+function renderList(){
+  const query=el('#filter').value.trim().replace(/[إأآ]/g,'ا');
+  nav.replaceChildren();
+  screens.forEach(([id,title,body],i)=>{
+    if(!query&&(i===0||i===7)){
+      const heading=document.createElement('h3');
+      heading.textContent=i?'الأقسام الأكاديمية':'التطبيق';
+      nav.append(heading);
+    }
+    if(!(title+' '+body).replace(/[إأآ]/g,'ا').includes(query))return;
+    const button=document.createElement('button'),num=document.createElement('span');
+    num.textContent=String(i+1).padStart(2,'0');
+    button.append(num,title);
+    button.dataset.index=i;
+    button.setAttribute('aria-current',i===current);
+    button.onclick=()=>show(i);
+    nav.append(button);
+  });
+  if(!nav.childElementCount){const p=document.createElement('p');p.textContent='لم نجد شاشة بهذا الاسم.';nav.append(p)}
+}
+function show(index){
+  current=(index+screens.length)%screens.length;
+  const [id,name,text,url]=screens[current];
+  el('h2').textContent=name;
+  el('section p').textContent=text;
+  el('#position').textContent='شاشة '+(current+1)+' من '+screens.length;
+  photo.alt=name;
+  photo.src=url||'screens/'+id+'.png';
+  el('figure').scrollTop=0;
+  el('#save').href=photo.src;
+  el('#save').download='SU++-'+id+'.png';
+  for(const b of nav.querySelectorAll('button')) b.setAttribute('aria-current',Number(b.dataset.index)===current);
+  const chosen=nav.querySelector('[aria-current="true"]');
+  if(chosen)chosen.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+el('#filter').oninput=renderList;
+el('#prev').onclick=()=>show(current-1);
+el('#next').onclick=()=>show(current+1);
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight') show(current-1);
+  if(e.key==='ArrowLeft') show(current+1);
+});
+renderList();show(0);
+</script>
+</html>

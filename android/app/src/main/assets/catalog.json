@@ -8,7 +8,7 @@
     [
       "personal",
       "البيانات الشخصية",
-      "bookmark"
+      "id-card"
     ],
     [
       "academic",
@@ -28,12 +28,12 @@
     [
       "schedule",
       "الجدول الدراسي",
-      "calendar"
+      "calendar-days"
     ],
     [
       "activity_grades",
       "أعمال السنة والميدتيرم",
-      "award"
+      "clipboard-check"
     ],
     [
       "final_grades",
@@ -43,27 +43,27 @@
     [
       "earned_hours",
       "الساعات المكتسبة",
-      "clock"
+      "clock-3"
     ],
     [
       "remaining_courses",
       "المقررات المتبقية",
-      "book-open"
+      "list-todo"
     ],
     [
       "transcript",
       "السجل الدراسي",
-      "file-text"
+      "scroll-text"
     ],
     [
       "attendance",
       "نسب الحضور والغياب",
-      "clock"
+      "chart-pie"
     ],
     [
       "absence_details",
       "تفاصيل الغياب",
-      "clipboard-list"
+      "calendar-clock"
     ],
     [
       "warnings",
@@ -73,47 +73,47 @@
     [
       "registration",
       "التسجيل والساعات",
-      "square-pen"
+      "calendar-check"
     ],
     [
       "available_courses",
       "المواد المتاحة",
-      "layout-grid"
+      "library"
     ],
     [
       "allowed_forbidden",
       "المسموح والممنوع",
-      "shield-check"
+      "book-check"
     ],
     [
       "advising",
       "الإرشاد الأكاديمي",
-      "user-round"
+      "messages-square"
     ],
     [
       "previous_courses",
       "المواد السابقة",
-      "book-open"
+      "history"
     ],
     [
       "dropped_courses",
       "المواد المنسحَب منها",
-      "log-out"
+      "book-minus"
     ],
     [
       "basic_courses",
       "المواد الأساسية",
-      "layers"
+      "book-marked"
     ],
     [
       "academic_years",
       "السنوات الدراسية",
-      "calendar"
+      "calendar-range"
     ],
     [
       "semesters",
       "الفصول الدراسية",
-      "calendar"
+      "calendar-fold"
     ],
     [
       "survey",
@@ -131,7 +131,7 @@
     "CourseID": "معرّف المقرر",
     "EarnedHours": "الساعات المكتسبة",
     "Midterm": "الميدتيرم",
-    "FinalGrade": "درجة نهاية الفصل",
+    "FinalGrade": "الدرجة النهائية",
     "course_id": "معرّف المقرر",
     "coursework": "أعمال السنة",
     "assessments": "التقييمات",
@@ -202,7 +202,7 @@
     "AttenDay": "التاريخ",
     "AttendanceStatus": "الحالة",
     "ActivityName": "النشاط",
-    "StudentDegree": "الدرجة",
+    "StudentDegree": "درجة الطالب",
     "MaxDegree": "الحد الأقصى",
     "CGPA": "المعدل التراكمي",
     "GPA": "معدل الفصل",
@@ -231,7 +231,31 @@
     "StatusNameEN": "الحالة",
     "DecisionText": "القرار",
     "Percentage": "النسبة",
-    "Degree": "المجموع"
+    "Degree": "المجموع",
+    "MilitaryStudentNumber": "رقم الطالب في الدورة",
+    "DecisionNumber": "رقم القرار",
+    "CertificationNameEN": "الشهادة",
+    "SpecializationNameEN": "الشعبة",
+    "CertificateDate": "تاريخ الشهادة",
+    "StudentName": "اسم الطالب",
+    "FullName": "الاسم بالكامل",
+    "UniversityEmail": "البريد الجامعي",
+    "StudentEmail": "بريد الطالب",
+    "DepartmentName_EN": "القسم",
+    "LevelName": "المستوى الدراسي",
+    "Level": "المستوى الدراسي",
+    "Semester_year": "السنة الدراسية",
+    "CourseNameAR": "اسم المادة",
+    "TermLabelAR": "الفصل الدراسي",
+    "TotalHours": "إجمالي الساعات",
+    "AcademicYear": "السنة الدراسية",
+    "AvailableSeats": "الأماكن المتاحة",
+    "CourseStatusAr": "حالة المقرر",
+    "AbsenceDate": "تاريخ الغياب",
+    "WarningDate": "تاريخ الإنذار",
+    "WarningName": "الإنذار",
+    "WeekDayName": "اليوم",
+    "SectionName": "المجموعة"
   },
   "translations": {
     "LCTR": "محاضرة",
@@ -250,6 +274,209 @@
     "Tuesday": "الثلاثاء",
     "Wednesday": "الأربعاء",
     "Thursday": "الخميس",
-    "Friday": "الجمعة"
+    "Friday": "الجمعة",
+    "Finished": "مكتمل"
+  },
+  "guide": {
+    "profile": {
+      "summary": "بيانات القيد والتخصص داخل الجامعة.",
+      "fields": [
+        "الرقم الجامعي",
+        "الكلية والقسم",
+        "المستوى الدراسي"
+      ]
+    },
+    "personal": {
+      "summary": "البيانات الشخصية المسجلة لدى الجامعة.",
+      "fields": [
+        "الاسم بالعربية",
+        "الاسم بالإنجليزية",
+        "البريد الجامعي"
+      ]
+    },
+    "academic": {
+      "summary": "ملخص الأداء الدراسي عبر الفصول.",
+      "fields": [
+        "معدل الفصل",
+        "المعدل التراكمي",
+        "الساعات المكتسبة"
+      ]
+    },
+    "summaries": {
+      "summary": "ملخص مستقل لكل فصل دراسي.",
+      "fields": [
+        "الفصل الدراسي",
+        "الساعات المسجلة",
+        "النقاط والتقدير"
+      ]
+    },
+    "current_courses": {
+      "summary": "المواد التي يدرسها الطالب حاليًا.",
+      "fields": [
+        "اسم المادة وكودها",
+        "المجموعة",
+        "الساعات المعتمدة"
+      ]
+    },
+    "schedule": {
+      "summary": "مواعيد المحاضرات مرتّبة حسب اليوم والوقت.",
+      "fields": [
+        "اليوم والتوقيت",
+        "المادة والمحاضر",
+        "المبنى والقاعة"
+      ]
+    },
+    "activity_grades": {
+      "summary": "نتائج التقييمات أثناء الفصل لكل مقرر.",
+      "fields": [
+        "النشاط",
+        "درجة الطالب",
+        "الدرجة القصوى"
+      ]
+    },
+    "final_grades": {
+      "summary": "نتيجة كل مقرر في نهاية الفصل.",
+      "fields": [
+        "المادة",
+        "الدرجة النهائية",
+        "التقدير"
+      ]
+    },
+    "earned_hours": {
+      "summary": "الساعات التي اجتازها الطالب.",
+      "fields": [
+        "ساعات الفصل",
+        "إجمالي الساعات المكتسبة",
+        "الساعات المتبقية"
+      ]
+    },
+    "remaining_courses": {
+      "summary": "متطلبات الخطة التي لم ينجزها الطالب بعد.",
+      "fields": [
+        "كود المقرر",
+        "اسم المقرر",
+        "الساعات المعتمدة"
+      ]
+    },
+    "transcript": {
+      "summary": "المقررات والنتائج من الفصول السابقة.",
+      "fields": [
+        "الفصل الدراسي",
+        "المواد والتقديرات",
+        "النقاط والساعات"
+      ]
+    },
+    "attendance": {
+      "summary": "نسب الحضور والغياب لكل مقرر.",
+      "fields": [
+        "المادة",
+        "عدد المحاضرات",
+        "نسبة الغياب"
+      ]
+    },
+    "absence_details": {
+      "summary": "سجل الغياب حسب الموعد والمقرر.",
+      "fields": [
+        "تاريخ المحاضرة",
+        "المادة",
+        "حالة العذر"
+      ]
+    },
+    "warnings": {
+      "summary": "الإنذارات التي سجلتها الجامعة.",
+      "fields": [
+        "المادة",
+        "نوع الإنذار",
+        "تاريخ الإنذار"
+      ]
+    },
+    "registration": {
+      "summary": "حالة التسجيل وفترته للقراءة فقط.",
+      "fields": [
+        "بداية التسجيل",
+        "نهاية التسجيل",
+        "الساعات المسموحة"
+      ]
+    },
+    "available_courses": {
+      "summary": "المقررات المطروحة في الفترة الحالية.",
+      "fields": [
+        "اسم المادة",
+        "المجموعات",
+        "الأماكن المتاحة"
+      ]
+    },
+    "allowed_forbidden": {
+      "summary": "قيود التسجيل التي تحددها الجامعة.",
+      "fields": [
+        "كود المادة",
+        "حالة السماح",
+        "سبب القرار"
+      ]
+    },
+    "advising": {
+      "summary": "معلومات الإرشاد والقرارات الأكاديمية.",
+      "fields": [
+        "المرشد الأكاديمي",
+        "الفترة الدراسية",
+        "ملاحظات الإرشاد"
+      ]
+    },
+    "previous_courses": {
+      "summary": "المواد التي سبق للطالب دراستها.",
+      "fields": [
+        "المقرر",
+        "الفصل الدراسي",
+        "حالة الاجتياز"
+      ]
+    },
+    "dropped_courses": {
+      "summary": "المقررات التي سبق الانسحاب منها.",
+      "fields": [
+        "المقرر",
+        "الفصل الدراسي",
+        "عدد مرات الانسحاب"
+      ]
+    },
+    "basic_courses": {
+      "summary": "المقررات الأساسية في الخطة الدراسية.",
+      "fields": [
+        "كود المادة",
+        "الساعات المعتمدة",
+        "حالة الاجتياز"
+      ]
+    },
+    "academic_years": {
+      "summary": "السنوات المسجلة في الملف الأكاديمي.",
+      "fields": [
+        "السنة الدراسية",
+        "تاريخ البداية",
+        "تاريخ النهاية"
+      ]
+    },
+    "semesters": {
+      "summary": "الفصول الدراسية المتاحة في السجل.",
+      "fields": [
+        "اسم الفصل",
+        "السنة الدراسية",
+        "حالة الفصل"
+      ]
+    },
+    "survey": {
+      "summary": "الاستبيانات المرتبطة بالدراسة.",
+      "fields": [
+        "اسم الاستبيان",
+        "الفترة",
+        "حالة الاستبيان"
+      ]
+    },
+    "military": {
+      "summary": "حالة متطلبات التربية العسكرية.",
+      "fields": [
+        "رقم الطالب في الدورة",
+        "موعد الدورة",
+        "حالة الاجتياز"
+      ]
+    }
   }
 }

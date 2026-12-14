@@ -36,7 +36,7 @@ public final class MainActivity extends Ui {
     private int task;
     private boolean loading;
     private AlertDialog progress;
-    private AlertDialog sheet;
+    AlertDialog sheet;
     private AlertDialog notice;
     private PinPad pinPad;
     private boolean unlocked;
@@ -184,7 +184,7 @@ public final class MainActivity extends Ui {
         PortalFlow.Session session=api.active();
         boolean signedIn=session!=null;
         boolean configured=loginSettings.has("authorizationEndpoint");
-        top.addView(button(signedIn?"حساب الإدارة":"دخول الإدارة","shield-check",WHITE,INK,()->{
+        top.addView(button(signedIn?"حساب الإدارة":"دخول الإدارة","user-round",WHITE,INK,()->{
             if (api.active()!=null) account(); else signIn("");
         }));
         top.addView(new Space(this),dp(7),1);
@@ -206,6 +206,7 @@ public final class MainActivity extends Ui {
         intro.addView(badge(),dp(98),dp(94));
         add(hero,intro,0);
         search=input("البريد الجامعي للطالب",EMAIL,query);
+        search.setBackground(bg(WHITE,16));
         search.setCompoundDrawablesRelativeWithIntrinsicBounds(icon("mail",MUTED,21).getDrawable(),null,null,null);
         search.setCompoundDrawablePadding(dp(10));
         search.setOnFocusChangeListener((v,focused)->{ if (focused) secure(true); });
@@ -222,6 +223,19 @@ public final class MainActivity extends Ui {
         go.setMinimumHeight(dp(52));
         add(hero,go,12);
         add(page,hero,18);
+        LinearLayout guide=pad(layout(true),13,13);
+        guide.setBackground(bg(WHITE,21));
+        guide.addView(symbol("layout-grid",0,44));
+        LinearLayout description=layout(false);
+        add(description,txt("دليل الخدمات",15,INK,true),0);
+        add(description,txt("استكشف الأقسام والحقول قبل البحث",12,MUTED,false),4);
+        flex(guide,description,12);
+        guide.addView(icon("chevron-left",PURPLE,20));
+        tap(guide,()->{
+            query=search.getText().toString();
+            overview();
+        });
+        add(page,guide,14);
         LinearLayout heading=layout(true);
         flex(heading,txt("الطلاب المحفوظون"+(contacts.length()==0?"":"  "+contacts.length()),17,INK,true),0);
         heading.addView(button("إضافة","plus",TONES[0],PURPLE,()->edit(null)));
@@ -271,12 +285,18 @@ public final class MainActivity extends Ui {
     private AlertDialog dialog(String title, LinearLayout body) {
         ScrollView host=new ScrollView(this);
         host.addView(pad(body,20,16));
-        AlertDialog d=new AlertDialog.Builder(this).setTitle(title).setView(host)
+        TextView header=txt(title,19,INK,true);
+        header.setPadding(dp(20),dp(22),dp(20),0);
+        AlertDialog d=new AlertDialog.Builder(this).setCustomTitle(header).setView(host)
             .setNegativeButton("إغلاق",null).create();
+        d.getWindow().setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(bg(WHITE,24),dp(15)));
         d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         d.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         sheet=d;
         d.show();
+        Button close=d.getButton(AlertDialog.BUTTON_NEGATIVE);
+        close.setTextColor(PURPLE);
+        close.setTypeface(header.getTypeface());
         return d;
     }
 
@@ -535,6 +555,11 @@ public final class MainActivity extends Ui {
         row.setBackground(bg(WHITE,24));
         String[] icons={"house","layout-grid","calendar","log-out"};
         String[] labels={"الرئيسية","الخدمات","الجدول","تبديل الطالب"};
+        if (selected==null) {
+            labels[0]="الدليل";
+            labels[3]="البحث";
+            icons[3]="search";
+        }
         String[] tabs={"home","services","schedule","switch"};
         Runnable[] actions={this::overview,this::services,()->section("schedule"),this::leave};
         for (int i=0;i<4;i++) {
@@ -550,7 +575,7 @@ public final class MainActivity extends Ui {
         root.addView(row,FILL,WRAP);
     }
 
-    private void leave() { query=""; home(); }
+    private void leave() { if (selected!=null) query=""; home(); }
 
     private String pretty(String key,Object value) {
         String raw=text(value);
@@ -637,10 +662,58 @@ public final class MainActivity extends Ui {
         return result.toString();
     }
 
+    private void connectionStatus() {
+        LinearLayout body=layout(false);
+        dialog("حالة الربط",body);
+        String url=loginSettings.optString("url",plan.lookupUrl);
+        boolean configured=loginSettings.has("authorizationEndpoint");
+        add(body,txt(configured?"تم إعداد خدمة الإدارة":"إعداد الخدمة غير مكتمل",17,INK,true),0);
+        add(body,txt(configured?BrowserLogin.https(url).getHost():"أضف روابط الجامعة ومعرّف التطبيق من «دخول الإدارة».",13,MUTED,false),7);
+        add(body,txt(api.active()==null?"لم تسجّل الدخول":"جلسة الإدارة نشطة",14,PURPLE,true),18);
+        int count=plan.count(url);
+        add(body,txt("طلبات الأقسام المفعّلة",15,INK,true),18);
+        add(body,txt(count+" / "+ReadPlan.ORDER.length,18,PURPLE,true),5);
+        add(body,txt("يعرض التطبيق البيانات التي ترجعها الجامعة في رد البحث، ويطلب الأقسام الإضافية الموثّقة فقط.",13,MUTED,false),8);
+        add(body,txt("الوصول للقراءة فقط",13,ACCENTS[1],true),16);
+    }
+
+    private void guide() {
+        top("دليل الخدمات",this::home);
+        LinearLayout hero=feature(PURPLE,27);
+        LinearLayout row=layout(true);
+        flex(row,txt("الخدمات الأكاديمية",19,WHITE,true),0);
+        row.addView(icon("graduation-cap",LIME,36));
+        add(hero,row,0);
+        add(hero,txt("اعرف إيه اللي ممكن يظهر في كل قسم. البيانات المتاحة بتتحدد حسب صلاحياتك ورد الجامعة.",13,WHITE,false),10);
+        add(hero,button("عرض كل الأقسام  ·  "+records.groups.length(),"layout-grid",LIME,INK,this::services),17);
+        add(page,hero,18);
+        add(page,txt("وصول سريع",17,INK,true),22);
+        for (String key:new String[]{"profile","academic","schedule","transcript"}) {
+            JSONArray entry=group(key);
+            LinearLayout link=pad(layout(true),13,13);
+            link.setBackground(bg(WHITE,20));
+            link.addView(symbol(entry.optString(2),colorIndex(key),43));
+            flex(link,txt(entry.optString(1),14,INK,true),12);
+            link.addView(icon("chevron-left",MUTED,19));
+            tap(link,()->section(key));
+            add(page,link,9);
+        }
+        add(page,button("حالة الربط","shield-check",BG,PURPLE,this::connectionStatus),12);
+        nav();
+    }
+
+    private int colorIndex(String key) {
+        for (int i=0;i<records.groups.length();i++) {
+            if (records.groups.optJSONArray(i).optString(0).equals(key)) return i%TONES.length;
+        }
+        return 0;
+    }
+
     private void overview() {
         secure(true);
         tab="home";
         screen();
+        if (selected==null) { guide(); return; }
         String email=field(selected,"email");
         LinearLayout heading=person(field(selected,"name"),email,0);
         heading.addView(iconButton(contacts.has(email)?"square-pen":"bookmark","حفظ أو تعديل الطالب",()->edit(email)));
@@ -723,7 +796,7 @@ public final class MainActivity extends Ui {
         tab="services";
         screen();
         top("الخدمات",this::overview);
-        add(page,txt(field(selected,"name"),14,MUTED,true),10);
+        add(page,txt(selected==null?"اختر قسمًا للتعرّف على محتواه":field(selected,"name"),14,MUTED,true),10);
         LinearLayout row=layout(true);
         for (int i=0;i<records.groups.length();i++) {
             JSONArray g=records.groups.optJSONArray(i);
@@ -734,10 +807,15 @@ public final class MainActivity extends Ui {
             glyph.setBackground(bg(TONES[i%5],15));
             item.addView(glyph);
             add(item,txt(g.optString(1),14,INK,true),10);
-            String state=field(result(key),"status");
-            add(item,txt(stateLabel(state),11,state.equals("success")?PURPLE:MUTED,true),5);
+            if (selected==null) {
+                add(item,txt(records.guide.optJSONObject(key).optString("summary"),12,MUTED,false),6);
+            } else {
+                String state=field(result(key),"status");
+                add(item,txt(stateLabel(state),11,state.equals("success")?PURPLE:MUTED,true),5);
+            }
             tap(item,()->section(key));
             flex(row,item,i%2==0?0:10);
+            item.getLayoutParams().height=FILL;
         }
         nav();
     }
@@ -775,12 +853,51 @@ public final class MainActivity extends Ui {
         } else add(box,txt(text(data),13,INK,true),5);
     }
 
+    private void sectionIntro(String key) {
+        int tint=colorIndex(key);
+        JSONObject details=records.guide.optJSONObject(key);
+        LinearLayout hero=feature(ACCENTS[tint],26);
+        LinearLayout badge=layout(true);
+        badge.addView(symbol(group(key).optString(2),tint,52));
+        flex(badge,txt("دليل الخدمات",14,WHITE,true),11);
+        badge.addView(icon("shield-check",WHITE,21));
+        add(hero,badge,0);
+        add(hero,txt(details.optString("summary"),18,WHITE,true),16);
+        add(page,hero,20);
+        add(page,txt("الحقول المتوقعة",17,INK,true),22);
+        JSONArray fields=details.optJSONArray("fields");
+        LinearLayout list=tile(WHITE,23,16);
+        for (int i=0;i<fields.length();i++) {
+            LinearLayout row=pad(layout(true),0,6);
+            TextView index=centered(String.valueOf(i+1),13,ACCENTS[tint]);
+            index.setBackground(bg(TONES[tint],13));
+            row.addView(index,dp(36),dp(36));
+            flex(row,txt(fields.optString(i),14,INK,true),12);
+            add(list,row,i==0?0:6);
+        }
+        add(page,list,12);
+        add(page,txt("بعد اختيار الطالب، بيظهر المتاح من الجامعة حسب صلاحية حسابك.",13,MUTED,false),16);
+        add(page,button("اختيار طالب","search",PURPLE,WHITE,this::home),16);
+    }
+
     private void section(String key) {
         if (tab.equals("services") || tab.equals("home")) previous=tab;
         tab=key;
         screen();
         top(group(key).optString(1),this::onBackPressed);
-        add(page,txt(field(selected,"name"),13,MUTED,true),10);
+        if (selected==null) {
+            sectionIntro(key);
+            nav();
+            return;
+        }
+        LinearLayout heading=pad(layout(true),13,13);
+        heading.setBackground(bg(WHITE,20));
+        heading.addView(symbol(group(key).optString(2),colorIndex(key),44));
+        LinearLayout identity=layout(false);
+        add(identity,txt(field(selected,"name"),14,INK,true),0);
+        add(identity,txt(field(selected,"email"),11,MUTED,false),4);
+        flex(heading,identity,10);
+        add(page,heading,14);
         JSONObject section=result(key);
         Object value=section.opt("data");
         if (present(section.opt("message"))) {
@@ -816,7 +933,7 @@ public final class MainActivity extends Ui {
     }
 
     @Override public void onBackPressed() {
-        if (selected==null) finish();
+        if (tab.isEmpty()) finish();
         else if (tab.equals("home")) leave();
         else if (!tab.equals("services") && previous.equals("services")) services();
         else overview();

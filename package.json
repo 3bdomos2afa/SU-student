@@ -1,16 +1,25 @@
 {
   "name": "su-plus-plus",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "SU++ Android administration client for EAS Build",
   "scripts": {
-    "test": "bash test.sh",
+    "test": "node scripts/check-build.mjs && bash test.sh",
+    "check:release": "node scripts/check-build.mjs --gallery",
+    "eas-build-pre-install": "node scripts/check-build.mjs --eas",
     "android": "cd android && ./gradlew :app:assembleDebug",
     "build:apk": "bash build.sh"
   },
   "dependencies": {
-    "expo": "~58.0.17",
+    "expo": "~58.1.3",
     "react": "19.3.0",
-    "react-native": "0.88.0"
+    "react-native": "0.88.2"
+  },
+  "expo": {
+    "doctor": {
+      "appConfigFieldsNotSyncedCheck": {
+        "enabled": false
+      }
+    }
   }
 }

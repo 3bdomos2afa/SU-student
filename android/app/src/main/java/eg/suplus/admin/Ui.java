@@ -20,6 +20,7 @@ abstract class Ui extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        getWindow().setBackgroundDrawable(new ColorDrawable(BG));
         regular=font(440); strong=font(650); heavy=font(820);
         getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         getWindow().getDecorView().setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
@@ -132,7 +133,9 @@ abstract class Ui extends Activity {
         edit.setSingleLine();
         edit.setTypeface(regular);
         edit.setTextSize(14);
-        edit.setBackground(bg(WHITE,16));
+        GradientDrawable field=bg(0xfff6f4fb,16);
+        field.setStroke(dp(1),0xffdfdbed);
+        edit.setBackground(field);
         edit.setHint(hint);
         edit.setContentDescription(hint);
         edit.setHintTextColor(MUTED);
@@ -157,17 +160,42 @@ abstract class Ui extends Activity {
         setContentView(root);
     }
 
+    ImageView mark(int size) {
+        ImageView image=new ImageView(this);
+        image.setImageResource(getResources().getIdentifier("icon","drawable",getPackageName()));
+        image.setLayoutParams(new LinearLayout.LayoutParams(dp(size),dp(size)));
+        return image;
+    }
+
     View brand() {
         LinearLayout logo=layout(true);
         logo.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         logo.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        logo.addView(mark(34));
+        logo.addView(new Space(this),dp(8),1);
         for (String part:new String[]{"SU","++"}) {
-            TextView text=centered(part,29,part.equals("SU")?INK:PURPLE);
+            TextView text=centered(part,24,part.equals("SU")?INK:PURPLE);
             text.setTypeface(heavy);
-            text.setLetterSpacing(-.055f);
+            text.setLetterSpacing(part.equals("SU")?-.055f:.035f);
             logo.addView(text);
         }
         return logo;
+    }
+
+    LinearLayout feature(int tint,int radius) {
+        LinearLayout box=tile(tint,radius,18);
+        GradientDrawable paint=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{Color.rgb((Color.red(tint)*3+255)/4,(Color.green(tint)*3+255)/4,
+                (Color.blue(tint)*3+255)/4),tint});
+        paint.setCornerRadius(dp(radius));
+        box.setBackground(paint);
+        return box;
+    }
+
+    ImageView symbol(String name,int index,int size) {
+        ImageView glyph=pad(icon(name,ACCENTS[index%5],size),size/4,size/4);
+        glyph.setBackground(bg(TONES[index%5],size/3));
+        return glyph;
     }
 
     View badge() {

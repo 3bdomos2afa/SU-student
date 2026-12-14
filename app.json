@@ -2,12 +2,21 @@
   "expo": {
     "name": "SU++",
     "slug": "su-plus-plus",
-    "version": "1.4.0",
-    "platforms": ["android"],
+    "version": "1.5.0",
+    "platforms": [
+      "android"
+    ],
     "scheme": "eg.suplus.admin",
     "android": {
       "package": "eg.suplus.admin",
-      "versionCode": 5
-    }
+      "versionCode": 6,
+      "adaptiveIcon": {
+        "backgroundColor": "#6544E9",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      }
+    },
+    "icon": "./assets/images/icon.png",
+    "userInterfaceStyle": "light"
   }
 }

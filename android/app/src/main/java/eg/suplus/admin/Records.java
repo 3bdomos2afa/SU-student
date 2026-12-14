@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 /** Normalizes a single authorized response in the V18 or SU+ V15 format. */
 final class Records {
     final JSONArray groups;
-    final JSONObject labels, translations;
+    final JSONObject labels, translations, guide;
     private static final Pattern PRIVATE = Pattern.compile(
         "pass(word|wd)?$|secret|token|cookie|authorization|webhook|api[_-]?key|session|credential|^headers$|^jwt$", Pattern.CASE_INSENSITIVE);
     private static final String WRONG = "البريد في الملف لا يطابق الطالب المطلوب.";
@@ -25,6 +25,7 @@ final class Records {
         groups = meta.getJSONArray("groups");
         labels = meta.getJSONObject("labels");
         translations = meta.getJSONObject("translations");
+        guide = meta.getJSONObject("guide");
     }
 
     static String text(Object v) {
